@@ -5,6 +5,7 @@ Research from AlignWise: papers, benchmarks, datasets, and talks.
 ## Contents
 
 - [`papers/`](papers/) — research papers, one dated folder per paper (`YYYY-MM-slug/`), each with its own README, abstract, citation block, and changelog
+- [`whitepapers/`](whitepapers/) — thought-leadership and positioning whitepapers (grounded in research, not peer-reviewed), one dated folder per whitepaper (`YYYY-MM-slug/`)
 - [`benchmarks/`](benchmarks/) — evaluation code accompanying papers, released as available
 - [`datasets/`](datasets/) — probe libraries and other datasets accompanying papers, released as available
 - [`talks/`](talks/) — conference slides and videos
