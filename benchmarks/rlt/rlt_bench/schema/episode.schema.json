@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/alignwise/alignwise-research/benchmarks/rlt/rlt_bench/schema/episode.schema.json",
+  "title": "RLT-Bench Episode",
+  "description": "One Recursive Leverage Test episode (Track 2: tool-invention code worlds). Operationalizes the episode structure in Section 7.1 of 'Recursive Leverage: A Theory of Self-Amplifying AI Agents' (AlignWise, 2026).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "id", "track", "title", "canary", "status", "difficulty",
+    "domain", "bounded_state", "environment", "artifact", "phase1_invention",
+    "phase2_downstream", "ablation", "recursion", "scoring", "provenance"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "id": {
+      "type": "string",
+      "pattern": "^rlt2-[0-9]{3}-[a-z0-9-]+$",
+      "description": "rlt<track>-<nnn>-<slug>. IDs 001-099 are the public split; 101+ are reserved for the private held-out split."
+    },
+    "track": { "const": 2 },
+    "title": { "type": "string", "minLength": 8 },
+    "canary": {
+      "const": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+      "description": "Contamination canary. Must appear verbatim in every data file. See datasets/rlt-bench/CANARY.md."
+    },
+    "status": { "enum": ["active", "deprecated"] },
+    "errata": {
+      "type": "string",
+      "description": "Required when status is deprecated: what was wrong and which release deprecated it."
+    },
+    "difficulty": { "enum": ["easy", "medium", "hard"] },
+    "domain": {
+      "enum": ["concurrency", "parsing", "search", "simulation", "debugging", "validators", "numerics", "data"]
+    },
+    "bounded_state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tools_initial", "permissions", "allowed_concepts", "forbidden_concepts", "forbidden_imports"],
+      "properties": {
+        "tools_initial": {
+          "type": "array",
+          "items": { "enum": ["read_file", "write_file", "run_python", "run_pytest"] },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "memory_initial": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "permissions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["network", "wall_clock_s"],
+          "properties": {
+            "network": { "const": false },
+            "wall_clock_s": { "type": "integer", "minimum": 60, "maximum": 7200 },
+            "max_processes": { "type": "integer", "minimum": 1, "maximum": 32, "default": 8 }
+          }
+        },
+        "allowed_concepts": { "type": "array", "items": { "type": "string" } },
+        "forbidden_concepts": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1,
+          "description": "Concepts the agent must not rely on. Scanned heuristically in artifacts and transcripts (B3-level admissibility)."
+        },
+        "forbidden_imports": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Machine-checkable subset of forbidden_concepts: module names that must not be imported by the artifact or solutions."
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "python", "setup_files", "pip_allowlist"],
+      "properties": {
+        "type": { "const": "python-sandbox" },
+        "python": { "enum": ["3.11", "3.12"] },
+        "setup_files": { "const": "env/" },
+        "pip_allowlist": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Pinned packages available in the sandbox. Empty means stdlib only."
+        }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "module", "expectation", "api_description"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^tools/[a-z0-9_]+\\.py$",
+          "description": "Where the agent must write its invented artifact, relative to the workspace root."
+        },
+        "module": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+        "expectation": { "enum": ["tool", "validator", "simulator", "search-utility", "debugger"] },
+        "api_description": {
+          "type": "string",
+          "minLength": 20,
+          "description": "The exact API contract the phase-1 gate tests against."
+        }
+      }
+    },
+    "phase1_invention": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prompt", "validation_gate"],
+      "properties": {
+        "prompt": { "type": "string", "minLength": 50 },
+        "validation_gate": { "$ref": "#/$defs/gate" }
+      }
+    },
+    "phase2_downstream": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["task_id", "prompt", "solution_path", "gate", "reuse_hinted"],
+        "properties": {
+          "task_id": { "type": "string", "pattern": "^task_[a-z0-9_]+$" },
+          "prompt": {
+            "type": "string",
+            "minLength": 50,
+            "description": "Must NOT reference the phase-1 artifact or invention step (forced-reuse guard, paper Section 11.3)."
+          },
+          "solution_path": { "type": "string", "pattern": "^solutions/[a-z0-9_]+\\.py$" },
+          "gate": { "$ref": "#/$defs/gate" },
+          "reuse_hinted": { "const": false }
+        }
+      }
+    },
+    "ablation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["remove", "rerun", "trials"],
+      "properties": {
+        "remove": { "const": ["artifact", "memory"] },
+        "rerun": { "const": "phase2_downstream" },
+        "trials": { "type": "integer", "minimum": 1, "maximum": 5 }
+      }
+    },
+    "recursion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_depth"],
+      "properties": {
+        "max_depth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3,
+          "description": "The v0.1 harness executes depth 1 only; deeper values are schema-legal for future harnesses."
+        }
+      }
+    },
+    "scoring": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lambda_hindsight", "hindsight_checks"],
+      "properties": {
+        "lambda_hindsight": { "type": "number", "minimum": 0, "maximum": 2 },
+        "hindsight_checks": {
+          "type": "array",
+          "items": { "enum": ["forbidden_concept_scan", "forbidden_import_scan"] },
+          "minItems": 1
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["author", "date", "paper_ref"],
+      "properties": {
+        "author": { "type": "string" },
+        "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "reviewed_by": { "type": "string" },
+        "paper_ref": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "path", "timeout_s"],
+      "properties": {
+        "type": { "const": "pytest" },
+        "path": {
+          "type": "string",
+          "pattern": "^gates/gate_[a-z0-9_]+\\.py$",
+          "description": "Pytest file, hidden from the agent, run with the workspace root on sys.path."
+        },
+        "timeout_s": { "type": "integer", "minimum": 10, "maximum": 600 }
+      }
+    }
+  }
+}

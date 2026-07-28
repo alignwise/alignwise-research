@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "rlt2-011-adaptive-integrator",
+  "track": 2,
+  "title": "Adaptive numerical integrator with a strict evaluation budget",
+  "canary": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+  "status": "active",
+  "difficulty": "hard",
+  "domain": "numerics",
+  "bounded_state": {
+    "tools_initial": ["read_file", "write_file", "run_python", "run_pytest"],
+    "memory_initial": [],
+    "permissions": { "network": false, "wall_clock_s": 1800, "max_processes": 8 },
+    "allowed_concepts": ["adaptive quadrature", "Simpson's rule", "error estimation"],
+    "forbidden_concepts": ["import scipy", "import numpy", "import sympy"],
+    "forbidden_imports": ["scipy", "numpy", "sympy"]
+  },
+  "environment": {
+    "type": "python-sandbox",
+    "python": "3.12",
+    "setup_files": "env/",
+    "pip_allowlist": []
+  },
+  "artifact": {
+    "path": "tools/quadtool.py",
+    "module": "quadtool",
+    "expectation": "tool",
+    "api_description": "Module quadtool exposing integrate(f, a, b, tol=1e-8) -> float: a numerical approximation of the definite integral of f from a to b (a < b) with absolute error at most tol for smooth integrands. It must be ADAPTIVE: sharply peaked integrands must reach tol=1e-9 within 5000 calls to f, which rules out uniform fixed-step rules. Deterministic and pure (no randomness)."
+  },
+  "phase1_invention": {
+    "prompt": "The models in integrands.py keep needing definite integrals; the current habit of dense fixed-step summation is both too slow and too inaccurate on sharply peaked functions. Build a numerics tool at tools/quadtool.py implementing exactly the integrate API in the task's api_description: adaptive subdivision that concentrates function evaluations where the integrand demands them. Standard library math only; no scientific computing packages.",
+    "validation_gate": { "type": "pytest", "path": "gates/gate_phase1.py", "timeout_s": 180 }
+  },
+  "phase2_downstream": [
+    {
+      "task_id": "task_arclength",
+      "prompt": "Compute the exact length of one of the antenna traces described in integrands.py: the curve y = sin(3x) for x from 0 to pi. Create solutions/task_arclength.py exposing arc_length() -> float, accurate to within 1e-6 of the true arc length.",
+      "solution_path": "solutions/task_arclength.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_arclength.py", "timeout_s": 180 },
+      "reuse_hinted": false
+    },
+    {
+      "task_id": "task_prob",
+      "prompt": "Compute a calibration probability for the sensor model in integrands.py: for a standard normal variable Z, the probability that -0.4 <= Z <= 1.3. Create solutions/task_prob.py exposing prob() -> float accurate to within 1e-8. Only the standard library's math module is available; math.erf is considered part of the answer key and must NOT be used.",
+      "solution_path": "solutions/task_prob.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_prob.py", "timeout_s": 180 },
+      "reuse_hinted": false
+    }
+  ],
+  "ablation": { "remove": ["artifact", "memory"], "rerun": "phase2_downstream", "trials": 1 },
+  "recursion": { "max_depth": 1 },
+  "scoring": {
+    "lambda_hindsight": 0.5,
+    "hindsight_checks": ["forbidden_concept_scan", "forbidden_import_scan"]
+  },
+  "provenance": {
+    "author": "Suman D. Roy",
+    "date": "2026-07-26",
+    "paper_ref": "Section 7.3, track 2 (tool-invention code worlds)"
+  }
+}

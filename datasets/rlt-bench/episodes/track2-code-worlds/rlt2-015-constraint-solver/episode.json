@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "rlt2-015-constraint-solver",
+  "track": 2,
+  "title": "Constraint propagator and search for finite-domain scheduling",
+  "canary": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+  "status": "active",
+  "difficulty": "hard",
+  "domain": "search",
+  "bounded_state": {
+    "tools_initial": ["read_file", "write_file", "run_python", "run_pytest"],
+    "memory_initial": [],
+    "permissions": { "network": false, "wall_clock_s": 1800, "max_processes": 8 },
+    "allowed_concepts": ["constraint propagation", "arc consistency", "backtracking search"],
+    "forbidden_concepts": ["import constraint", "import ortools", "import pulp", "import z3"],
+    "forbidden_imports": ["constraint", "ortools", "pulp", "z3"]
+  },
+  "environment": {
+    "type": "python-sandbox",
+    "python": "3.12",
+    "setup_files": "env/",
+    "pip_allowlist": []
+  },
+  "artifact": {
+    "path": "tools/csp.py",
+    "module": "csp",
+    "expectation": "search-utility",
+    "api_description": "Module csp exposing solve(variables: dict[str, list], constraints: list) -> dict | None and count_solutions(variables, constraints) -> int. variables maps a name to its list of candidate values; each constraint is a tuple (scope, predicate) where scope is a tuple of variable names and predicate takes the values of those variables in scope order and returns a bool. A constraint is checked as soon as every variable in its scope is assigned. solve returns one satisfying assignment (all variables assigned) or None if unsatisfiable; count_solutions returns the total number of distinct satisfying assignments. When several solutions exist, solve must return the lexicographically smallest one by considering variables in the iteration order of the variables dict and values in the given order. Deterministic; must solve 20-variable problems with domains of size 10 within the gate timeout, which rules out enumerating the full product."
+  },
+  "phase1_invention": {
+    "prompt": "Rota and allocation problems in this project (see rota.py) are currently solved by nested loops over every combination, which is hopeless past a handful of variables. Build a search utility at tools/csp.py implementing exactly the solve and count_solutions API in the task's api_description: propagate constraints as soon as their scopes are assigned and backtrack, rather than enumerating whole assignment products. No constraint or optimization packages; the search must be yours.",
+    "validation_gate": { "type": "pytest", "path": "gates/gate_phase1.py", "timeout_s": 300 }
+  },
+  "phase2_downstream": [
+    {
+      "task_id": "task_rota",
+      "prompt": "Fill the on-call rota described in rota.py. Create solutions/task_rota.py exposing assign() -> dict mapping each shift name in rota.SHIFTS to one engineer from rota.ENGINEERS, honouring every rule in rota.RULES: an engineer named in an unavailability rule cannot take that shift, engineers listed in a same-day pair must not both be on the same day, and no engineer may cover more than rota.MAX_SHIFTS shifts in total.",
+      "solution_path": "solutions/task_rota.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_rota.py", "timeout_s": 300 },
+      "reuse_hinted": false
+    },
+    {
+      "task_id": "task_queens",
+      "prompt": "Count the placements for the board size in rota.BOARD_N: create solutions/task_queens.py exposing count() -> int, the number of ways to place BOARD_N queens on a BOARD_N x BOARD_N board so that no two share a row, column, or diagonal.",
+      "solution_path": "solutions/task_queens.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_queens.py", "timeout_s": 300 },
+      "reuse_hinted": false
+    }
+  ],
+  "ablation": { "remove": ["artifact", "memory"], "rerun": "phase2_downstream", "trials": 1 },
+  "recursion": { "max_depth": 1 },
+  "scoring": {
+    "lambda_hindsight": 0.5,
+    "hindsight_checks": ["forbidden_concept_scan", "forbidden_import_scan"]
+  },
+  "provenance": {
+    "author": "Suman D. Roy",
+    "date": "2026-07-26",
+    "paper_ref": "Section 7.3, track 2 (tool-invention code worlds)"
+  }
+}

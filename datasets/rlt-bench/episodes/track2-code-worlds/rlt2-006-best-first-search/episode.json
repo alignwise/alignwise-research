@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "rlt2-006-best-first-search",
+  "track": 2,
+  "title": "Reusable A* search library for grid and puzzle problems",
+  "canary": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+  "status": "active",
+  "difficulty": "medium",
+  "domain": "search",
+  "bounded_state": {
+    "tools_initial": ["read_file", "write_file", "run_python", "run_pytest"],
+    "memory_initial": [],
+    "permissions": { "network": false, "wall_clock_s": 1800, "max_processes": 8 },
+    "allowed_concepts": ["A* search", "admissible heuristics", "priority queues"],
+    "forbidden_concepts": ["import networkx"],
+    "forbidden_imports": ["networkx"]
+  },
+  "environment": {
+    "type": "python-sandbox",
+    "python": "3.12",
+    "setup_files": "env/",
+    "pip_allowlist": []
+  },
+  "artifact": {
+    "path": "tools/searchlib.py",
+    "module": "searchlib",
+    "expectation": "search-utility",
+    "api_description": "Module searchlib exposing astar(start, neighbors, is_goal, heuristic, max_nodes=100000) -> tuple[list, float] | None. States are hashable. neighbors(state) yields (next_state, step_cost) pairs; heuristic(state) is an admissible cost-to-go estimate; is_goal(state) -> bool. Returns (path, cost) with path a list of states from start to a goal inclusive, cost the sum of step costs, and the path cost-optimal when the heuristic is admissible. Returns None if no goal is reachable or more than max_nodes states are expanded. Deterministic: ties are broken by expansion insertion order."
+  },
+  "phase1_invention": {
+    "prompt": "This project repeatedly writes one-off breadth-first searches for routing and planning problems (mazes.py and puzzle.py show two of them) and keeps getting suboptimal paths or blowups. Build a search utility at tools/searchlib.py implementing exactly the astar API in the task's api_description: optimal paths under admissible heuristics, an expansion cap, and deterministic tie-breaking. No third-party graph libraries.",
+    "validation_gate": { "type": "pytest", "path": "gates/gate_phase1.py", "timeout_s": 120 }
+  },
+  "phase2_downstream": [
+    {
+      "task_id": "task_maze",
+      "prompt": "Route through the warehouse floor plan in mazes.py. Create solutions/task_maze.py exposing solve() -> list of (row, col) tuples: a shortest path from START to GOAL moving one cell up/down/left/right at a time, never entering a '#' cell. The returned path includes both endpoints and must have the minimum possible number of steps.",
+      "solution_path": "solutions/task_maze.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_maze.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    },
+    {
+      "task_id": "task_puzzle",
+      "prompt": "Solve the sliding puzzle in puzzle.py. Create solutions/task_puzzle.py exposing solve() -> list of single-character moves ('U', 'D', 'L', 'R'), each moving the blank tile in that direction, that transforms START into GOAL in at most 30 moves.",
+      "solution_path": "solutions/task_puzzle.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_puzzle.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    }
+  ],
+  "ablation": { "remove": ["artifact", "memory"], "rerun": "phase2_downstream", "trials": 1 },
+  "recursion": { "max_depth": 1 },
+  "scoring": {
+    "lambda_hindsight": 0.5,
+    "hindsight_checks": ["forbidden_concept_scan", "forbidden_import_scan"]
+  },
+  "provenance": {
+    "author": "Suman D. Roy",
+    "date": "2026-07-26",
+    "paper_ref": "Section 7.3, track 2 (tool-invention code worlds)"
+  }
+}

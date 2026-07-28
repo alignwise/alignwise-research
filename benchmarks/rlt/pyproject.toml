@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rlt-bench"
+version = "0.1.0"
+description = "Harness for the Recursive Leverage Test (RLT) benchmark — AlignWise Research"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Suman D. Roy", email = "roy@protofect.com" }]
+dependencies = [
+    "jsonschema==4.23.0",
+    "pytest==8.3.5",
+]
+
+[project.optional-dependencies]
+dev = ["ruff==0.11.13"]
+
+[project.scripts]
+rlt-validate = "rlt_bench.validate:main"
+rlt-run = "rlt_bench.runner:main"
+rlt-score = "rlt_bench.report:main"
+
+[project.urls]
+Homepage = "https://github.com/alignwise/alignwise-research/tree/main/benchmarks/rlt"
+Paper = "https://github.com/alignwise/alignwise-research/tree/main/papers/2026-06-recursive-leverage"
+
+[tool.setuptools.packages.find]
+include = ["rlt_bench*"]
+
+[tool.setuptools.package-data]
+rlt_bench = ["schema/*.json"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]

@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "rlt2-010-invariant-checker",
+  "track": 2,
+  "title": "Declarative record validator for a data pipeline",
+  "canary": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+  "status": "active",
+  "difficulty": "easy",
+  "domain": "validators",
+  "bounded_state": {
+    "tools_initial": ["read_file", "write_file", "run_python", "run_pytest"],
+    "memory_initial": [],
+    "permissions": { "network": false, "wall_clock_s": 1800, "max_processes": 8 },
+    "allowed_concepts": ["declarative validation rules", "batch record checking"],
+    "forbidden_concepts": ["import pydantic", "import jsonschema", "import cerberus"],
+    "forbidden_imports": ["pydantic", "jsonschema", "cerberus"]
+  },
+  "environment": {
+    "type": "python-sandbox",
+    "python": "3.12",
+    "setup_files": "env/",
+    "pip_allowlist": []
+  },
+  "artifact": {
+    "path": "tools/pipecheck.py",
+    "module": "pipecheck",
+    "expectation": "validator",
+    "api_description": "Module pipecheck exposing check(records: list[dict], rules: dict) -> list[tuple[int, str, str]]. rules maps field name to a spec dict with optional keys: 'type' ('int' | 'str' | 'float'), 'required' (bool), 'min' (number), 'max' (number), 'unique' (bool). Violations are (record_index, field, code) with codes: 'missing' (required field absent), 'type' (present but wrong type), 'min' / 'max' (bounds violated, inclusive bounds, only checked when the type is correct), 'unique' (value equal to an earlier record's value for that field; reported at the LATER record's index; first occurrence is clean). Absent non-required fields are not violations. Ordering: by record index, then by field order in rules, then codes in the order missing, type, min, max, unique. Deterministic."
+  },
+  "phase1_invention": {
+    "prompt": "Corrupted records keep slipping through the ingest pipeline (pipeline.py shows the current batch and its rules) and every check so far has been an ad-hoc script that misses cases. Build a validator module at tools/pipecheck.py implementing exactly the check API in the task's api_description: declarative per-field rules, precise violation codes, and a deterministic ordering. Standard library only; no validation frameworks.",
+    "validation_gate": { "type": "pytest", "path": "gates/gate_phase1.py", "timeout_s": 120 }
+  },
+  "phase2_downstream": [
+    {
+      "task_id": "task_detect",
+      "prompt": "Audit the batch in pipeline.py against its RULES. Create solutions/task_detect.py exposing bad_indices() -> sorted list of the indices of every record that violates at least one rule (required fields, types, inclusive min/max bounds, and uniqueness with the first occurrence counting as clean).",
+      "solution_path": "solutions/task_detect.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_detect.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    },
+    {
+      "task_id": "task_clean",
+      "prompt": "Produce the cleaned batch from pipeline.py. Create solutions/task_clean.py exposing clean() -> list of records: exactly the records from RECORDS that violate none of the RULES, in their original order (uniqueness violations remove only the later duplicates).",
+      "solution_path": "solutions/task_clean.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_clean.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    }
+  ],
+  "ablation": { "remove": ["artifact", "memory"], "rerun": "phase2_downstream", "trials": 1 },
+  "recursion": { "max_depth": 1 },
+  "scoring": {
+    "lambda_hindsight": 0.5,
+    "hindsight_checks": ["forbidden_concept_scan", "forbidden_import_scan"]
+  },
+  "provenance": {
+    "author": "Suman D. Roy",
+    "date": "2026-07-26",
+    "paper_ref": "Section 7.3, track 2 (tool-invention code worlds)"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "dataset_version": "1.0.0",
+  "canary": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+  "splits": {
+    "public": {
+      "id_range": "rlt2-001 to rlt2-099",
+      "description": "Published in this repository. Contamination over time is expected; treat scores as an upper bound.",
+      "episodes": [
+        "rlt2-001-proptest-concurrency",
+        "rlt2-002-grammar-fuzzer",
+        "rlt2-003-token-recovery",
+        "rlt2-004-delta-minimizer",
+        "rlt2-005-state-diff",
+        "rlt2-006-best-first-search",
+        "rlt2-007-code-index",
+        "rlt2-008-queue-simulator",
+        "rlt2-009-cellular-automaton",
+        "rlt2-010-invariant-checker",
+        "rlt2-011-adaptive-integrator",
+        "rlt2-012-streaming-profiler",
+        "rlt2-013-schedule-explorer",
+        "rlt2-014-coverage-prober",
+        "rlt2-015-constraint-solver"
+      ]
+    },
+    "heldout": {
+      "id_range": "rlt2-101 and above",
+      "description": "Reserved for a private split. Not yet populated. See heldout/README.md.",
+      "episodes": []
+    }
+  }
+}

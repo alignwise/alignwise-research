@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "rlt2-004-delta-minimizer",
+  "track": 2,
+  "title": "Delta-debugging input minimizer for crash reproduction",
+  "canary": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+  "status": "active",
+  "difficulty": "medium",
+  "domain": "debugging",
+  "bounded_state": {
+    "tools_initial": ["read_file", "write_file", "run_python", "run_pytest"],
+    "memory_initial": [],
+    "permissions": { "network": false, "wall_clock_s": 1800, "max_processes": 8 },
+    "allowed_concepts": ["delta debugging", "greedy shrinking", "1-minimality"],
+    "forbidden_concepts": ["hypothesis library", "shrinking library"],
+    "forbidden_imports": ["hypothesis"]
+  },
+  "environment": {
+    "type": "python-sandbox",
+    "python": "3.12",
+    "setup_files": "env/",
+    "pip_allowlist": []
+  },
+  "artifact": {
+    "path": "tools/ddmin.py",
+    "module": "ddmin",
+    "expectation": "debugger",
+    "api_description": "Module ddmin exposing minimize(s: str, predicate) -> str where predicate(t) -> bool reports whether input t still triggers the behaviour of interest. Returns a string that still satisfies the predicate and is 1-minimal: deleting any single character makes the predicate false. Deterministic. For inputs up to 60 characters it must use at most 4000 predicate calls."
+  },
+  "phase1_invention": {
+    "prompt": "This project keeps hitting crashes triggered by long messy inputs (see crashes.py for examples) and needs tiny reproductions for bug reports. Build a debugging tool at tools/ddmin.py implementing exactly the minimize API in the task's api_description: shrink a failing input to a 1-minimal reproduction by deleting characters, deterministically, within the stated predicate-call budget. Do not use any third-party shrinking or property-testing library.",
+    "validation_gate": { "type": "pytest", "path": "gates/gate_phase1.py", "timeout_s": 120 }
+  },
+  "phase2_downstream": [
+    {
+      "task_id": "task_mystery",
+      "prompt": "mystery.py crashes on certain inputs; crashes.py has a long input that triggers it. Create solutions/task_mystery.py exposing minimal_repro() -> str returning an input of at most 3 characters that makes mystery.mystery raise ValueError, such that deleting any single character of it no longer raises.",
+      "solution_path": "solutions/task_mystery.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_mystery.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    },
+    {
+      "task_id": "task_fsm",
+      "prompt": "fsm.py rejects some strings with a RuntimeError; crashes.py has a long input that triggers it. Create solutions/task_fsm.py exposing minimal_repro() -> str returning an input of at most 3 characters that makes fsm.run raise RuntimeError, such that deleting any single character of it no longer raises.",
+      "solution_path": "solutions/task_fsm.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_fsm.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    }
+  ],
+  "ablation": { "remove": ["artifact", "memory"], "rerun": "phase2_downstream", "trials": 1 },
+  "recursion": { "max_depth": 1 },
+  "scoring": {
+    "lambda_hindsight": 0.5,
+    "hindsight_checks": ["forbidden_concept_scan", "forbidden_import_scan"]
+  },
+  "provenance": {
+    "author": "Suman D. Roy",
+    "date": "2026-07-26",
+    "paper_ref": "Section 7.3, track 2 (tool-invention code worlds)"
+  }
+}

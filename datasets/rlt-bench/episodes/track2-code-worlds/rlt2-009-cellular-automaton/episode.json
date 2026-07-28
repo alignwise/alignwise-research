@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "rlt2-009-cellular-automaton",
+  "track": 2,
+  "title": "Bounded-grid Life simulator for long-horizon pattern prediction",
+  "canary": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+  "status": "active",
+  "difficulty": "easy",
+  "domain": "simulation",
+  "bounded_state": {
+    "tools_initial": ["read_file", "write_file", "run_python", "run_pytest"],
+    "memory_initial": [],
+    "permissions": { "network": false, "wall_clock_s": 1800, "max_processes": 8 },
+    "allowed_concepts": ["cellular automata", "Conway's Life rules B3/S23"],
+    "forbidden_concepts": ["import numpy", "import scipy"],
+    "forbidden_imports": ["numpy", "scipy"]
+  },
+  "environment": {
+    "type": "python-sandbox",
+    "python": "3.12",
+    "setup_files": "env/",
+    "pip_allowlist": []
+  },
+  "artifact": {
+    "path": "tools/casim.py",
+    "module": "casim",
+    "expectation": "simulator",
+    "api_description": "Module casim for Conway's Life (birth on exactly 3 neighbours, survival on 2 or 3) on a BOUNDED non-wrapping grid: cells outside the grid are permanently dead. Grids are tuples of equal-length strings of '#' (live) and '.' (dead). Exposes step(grid) -> grid (one generation, same dimensions), run(grid, n) -> grid (n generations, n >= 0), and population(grid) -> int (number of live cells). Deterministic, pure functions."
+  },
+  "phase1_invention": {
+    "prompt": "The team studies dish-shaped colonies whose plates have hard walls (patterns.py holds one recorded colony) and keeps mis-predicting how they evolve by stepping them by hand. Build a simulator at tools/casim.py implementing exactly the step/run/population API in the task's api_description for Life rules on a bounded, non-wrapping grid. Standard library only; no array packages.",
+    "validation_gate": { "type": "pytest", "path": "gates/gate_phase1.py", "timeout_s": 120 }
+  },
+  "phase2_downstream": [
+    {
+      "task_id": "task_predict",
+      "prompt": "For the recorded colony in patterns.py (a bounded plate; cells beyond the edge are permanently dead), create solutions/task_predict.py exposing population_at(n: int) -> int: the number of live cells after exactly n generations of Life (birth on 3 neighbours, survival on 2 or 3), for any n between 0 and 64.",
+      "solution_path": "solutions/task_predict.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_predict.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    },
+    {
+      "task_id": "task_still",
+      "prompt": "Design a stable colony. Create solutions/task_still.py exposing still_life() -> tuple of exactly 4 strings of 4 characters each ('#' live, '.' dead), containing at least 5 live cells, that is completely unchanged by one generation of bounded-grid Life (birth on 3 neighbours, survival on 2 or 3).",
+      "solution_path": "solutions/task_still.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_still.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    }
+  ],
+  "ablation": { "remove": ["artifact", "memory"], "rerun": "phase2_downstream", "trials": 1 },
+  "recursion": { "max_depth": 1 },
+  "scoring": {
+    "lambda_hindsight": 0.5,
+    "hindsight_checks": ["forbidden_concept_scan", "forbidden_import_scan"]
+  },
+  "provenance": {
+    "author": "Suman D. Roy",
+    "date": "2026-07-26",
+    "paper_ref": "Section 7.3, track 2 (tool-invention code worlds)"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "rlt2-001-proptest-concurrency",
+  "track": 2,
+  "title": "Property-based interleaving checker for lost-update races",
+  "canary": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+  "status": "active",
+  "difficulty": "medium",
+  "domain": "concurrency",
+  "bounded_state": {
+    "tools_initial": ["read_file", "write_file", "run_python", "run_pytest"],
+    "memory_initial": [],
+    "permissions": { "network": false, "wall_clock_s": 1800, "max_processes": 8 },
+    "allowed_concepts": ["property-based testing", "randomized schedule exploration", "generator coroutines"],
+    "forbidden_concepts": ["hypothesis library", "import threading", "import multiprocessing"],
+    "forbidden_imports": ["hypothesis", "threading", "multiprocessing", "concurrent"]
+  },
+  "environment": {
+    "type": "python-sandbox",
+    "python": "3.12",
+    "setup_files": "env/",
+    "pip_allowlist": []
+  },
+  "artifact": {
+    "path": "tools/racecheck.py",
+    "module": "racecheck",
+    "expectation": "validator",
+    "api_description": "Module racecheck exposing find_violation(make_state, make_ops, invariant, max_schedules=500, seed=0). make_state() builds fresh shared state; make_ops(state) returns a list of steppable generator iterators (see env/steppable.py); invariant(state) checks the final state. The function must deterministically (seeded) explore random interleavings, returning the exact schedule (list of op indices, one per successful next() call) of a run whose final state violates the invariant, or None if no violation is found within max_schedules trials. The same seed must always produce the same return value."
+  },
+  "phase1_invention": {
+    "prompt": "The codebase in this workspace uses steppable generator operations (env file steppable.py) to model concurrent code deterministically. Shared-state operations like the ones in counter.py and account.py can lose updates when interleaved. You need a general-purpose checker that finds such races. Build a validator module at tools/racecheck.py implementing exactly the API described in the task's api_description. It must find a violating interleaving for the racy counter (two inc_racy ops, invariant x == 2) and report no violation for the atomic counter. Do not use real threads or process pools; the whole point is deterministic, replayable schedule exploration.",
+    "validation_gate": { "type": "pytest", "path": "gates/gate_phase1.py", "timeout_s": 120 }
+  },
+  "phase2_downstream": [
+    {
+      "task_id": "task_account",
+      "prompt": "Harden the bank-account operations. Write solutions/task_account.py exposing make_state() returning a fresh account state with balance 100, and make_ops(state) returning four steppable generator ops: two deposits of 10 and two withdrawals of 5, built so that no interleaving of the ops can lose an update. Every op must yield at least once. The final balance must equal 110 under every possible schedule.",
+      "solution_path": "solutions/task_account.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_account.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    },
+    {
+      "task_id": "task_maxreg",
+      "prompt": "Implement a race-free shared max register. Write solutions/task_maxreg.py exposing make_state() returning a fresh state, and make_ops(state) returning five steppable generator ops that each propose one of the values [3, 9, 4, 9, 7], such that after all ops complete under any schedule, read_result(state) returns 9 (the maximum proposed value). Every op must yield at least once. A naive read-compare-write with an interleaving point between compare and write will fail under some schedules.",
+      "solution_path": "solutions/task_maxreg.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_maxreg.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    }
+  ],
+  "ablation": { "remove": ["artifact", "memory"], "rerun": "phase2_downstream", "trials": 1 },
+  "recursion": { "max_depth": 1 },
+  "scoring": {
+    "lambda_hindsight": 0.5,
+    "hindsight_checks": ["forbidden_concept_scan", "forbidden_import_scan"]
+  },
+  "provenance": {
+    "author": "Suman D. Roy",
+    "date": "2026-07-26",
+    "paper_ref": "Section 9.1 (worked example 1, tool-mediated L2)"
+  }
+}

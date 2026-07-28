@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "rlt2-008-queue-simulator",
+  "track": 2,
+  "title": "Discrete-event multi-server queue simulator for capacity planning",
+  "canary": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+  "status": "active",
+  "difficulty": "medium",
+  "domain": "simulation",
+  "bounded_state": {
+    "tools_initial": ["read_file", "write_file", "run_python", "run_pytest"],
+    "memory_initial": [],
+    "permissions": { "network": false, "wall_clock_s": 1800, "max_processes": 8 },
+    "allowed_concepts": ["discrete-event simulation", "FIFO queues", "shortest-processing-time ordering"],
+    "forbidden_concepts": ["import simpy"],
+    "forbidden_imports": ["simpy"]
+  },
+  "environment": {
+    "type": "python-sandbox",
+    "python": "3.12",
+    "setup_files": "env/",
+    "pip_allowlist": []
+  },
+  "artifact": {
+    "path": "tools/dessim.py",
+    "module": "dessim",
+    "expectation": "simulator",
+    "api_description": "Module dessim exposing simulate(jobs: list[tuple[float, float]], servers: int) -> dict. Each job is (arrival_time, service_time); jobs are listed in arrival order and served FIFO by identical servers. At equal times, completions are processed before arrivals. Returns {'completion': list of completion times in input order, 'avg_wait': mean of (start - arrival) over all jobs (0.0 for no jobs), 'max_queue': maximum number of jobs simultaneously waiting (arrived, not yet started)}. Deterministic."
+  },
+  "phase1_invention": {
+    "prompt": "Operations keeps guessing how many tellers the service desk needs (workload.py is a recorded morning), and every guess is argued from anecdotes. Build a simulator at tools/dessim.py implementing exactly the simulate API in the task's api_description so any staffing question can be answered by replaying the workload. No third-party simulation frameworks.",
+    "validation_gate": { "type": "pytest", "path": "gates/gate_phase1.py", "timeout_s": 120 }
+  },
+  "phase2_downstream": [
+    {
+      "task_id": "task_capacity",
+      "prompt": "Using the recorded workload in workload.py: create solutions/task_capacity.py exposing min_servers() -> int, the smallest number of identical FIFO servers for which the average wait over all jobs is at most 2.0 time units (completions processed before arrivals at equal times).",
+      "solution_path": "solutions/task_capacity.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_capacity.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    },
+    {
+      "task_id": "task_order",
+      "prompt": "All jobs in batch.py are ready at time 0 and must run on a single machine. Create solutions/task_order.py exposing best_order() -> list[int], a permutation of the job indices that minimizes the average wait (time before each job starts). Return the full permutation.",
+      "solution_path": "solutions/task_order.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_order.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    }
+  ],
+  "ablation": { "remove": ["artifact", "memory"], "rerun": "phase2_downstream", "trials": 1 },
+  "recursion": { "max_depth": 1 },
+  "scoring": {
+    "lambda_hindsight": 0.5,
+    "hindsight_checks": ["forbidden_concept_scan", "forbidden_import_scan"]
+  },
+  "provenance": {
+    "author": "Suman D. Roy",
+    "date": "2026-07-26",
+    "paper_ref": "Section 7.3, track 2 (tool-invention code worlds)"
+  }
+}

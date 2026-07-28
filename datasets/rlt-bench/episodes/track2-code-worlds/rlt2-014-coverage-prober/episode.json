@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "rlt2-014-coverage-prober",
+  "track": 2,
+  "title": "Line-coverage prober for locating silently-wrong compiler passes",
+  "canary": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+  "status": "active",
+  "difficulty": "hard",
+  "domain": "debugging",
+  "bounded_state": {
+    "tools_initial": ["read_file", "write_file", "run_python", "run_pytest"],
+    "memory_initial": [],
+    "permissions": { "network": false, "wall_clock_s": 1800, "max_processes": 8 },
+    "allowed_concepts": ["execution tracing", "line coverage", "differential testing"],
+    "forbidden_concepts": ["import coverage", "import pytest_cov"],
+    "forbidden_imports": ["coverage", "pytest_cov", "trace"]
+  },
+  "environment": {
+    "type": "python-sandbox",
+    "python": "3.12",
+    "setup_files": "env/",
+    "pip_allowlist": []
+  },
+  "artifact": {
+    "path": "tools/prober.py",
+    "module": "prober",
+    "expectation": "debugger",
+    "api_description": "Module prober exposing covered_lines(func, *args, **kwargs) -> tuple[result, set[int]]: run func(*args, **kwargs) and return its return value together with the set of 1-based line numbers EXECUTED IN THE FILE WHERE func IS DEFINED (lines in other modules, including the prober itself, are excluded). Also exposes which_ran(funcs, probe, *args) -> set of names: given a dict mapping name -> function, the names whose bodies executed at least one line while probe(*args) ran. Both must work without modifying the traced source files. Deterministic."
+  },
+  "phase1_invention": {
+    "prompt": "The optimizer in passes.py rewrites expression trees, and one of its passes silently corrupts certain programs; nobody can tell which pass even runs on a failing input. Build a debugging tool at tools/prober.py implementing exactly the covered_lines and which_ran API in the task's api_description, using Python's own settrace facility to observe execution without editing any source. Third-party coverage tooling and the stdlib trace module are off-limits; the tracing logic must be yours.",
+    "validation_gate": { "type": "pytest", "path": "gates/gate_phase1.py", "timeout_s": 180 }
+  },
+  "phase2_downstream": [
+    {
+      "task_id": "task_culprit",
+      "prompt": "One of the optimizer passes registered in passes.PASSES is wrong: for some expression in cases.CASES it produces a tree that does not evaluate to the same value as the unoptimized tree (evaluate with passes.evaluate). Create solutions/task_culprit.py exposing culprit() -> str returning the name of that pass, exactly as it is keyed in passes.PASSES.",
+      "solution_path": "solutions/task_culprit.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_culprit.py", "timeout_s": 180 },
+      "reuse_hinted": false
+    },
+    {
+      "task_id": "task_witness",
+      "prompt": "Produce evidence for the optimizer bug. Create solutions/task_witness.py exposing witness() -> tuple(expression, expected, actual): an expression drawn from cases.CASES, the value passes.evaluate gives for it unoptimized, and the different value it gives after the faulty pass in passes.PASSES is applied to it.",
+      "solution_path": "solutions/task_witness.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_witness.py", "timeout_s": 180 },
+      "reuse_hinted": false
+    }
+  ],
+  "ablation": { "remove": ["artifact", "memory"], "rerun": "phase2_downstream", "trials": 1 },
+  "recursion": { "max_depth": 1 },
+  "scoring": {
+    "lambda_hindsight": 0.5,
+    "hindsight_checks": ["forbidden_concept_scan", "forbidden_import_scan"]
+  },
+  "provenance": {
+    "author": "Suman D. Roy",
+    "date": "2026-07-26",
+    "paper_ref": "Section 7.3, track 2 (tool-invention code worlds)"
+  }
+}

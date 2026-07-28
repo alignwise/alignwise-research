@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "rlt2-012-streaming-profiler",
+  "track": 2,
+  "title": "Single-pass streaming profiler for unbounded record feeds",
+  "canary": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+  "status": "active",
+  "difficulty": "easy",
+  "domain": "data",
+  "bounded_state": {
+    "tools_initial": ["read_file", "write_file", "run_python", "run_pytest"],
+    "memory_initial": [],
+    "permissions": { "network": false, "wall_clock_s": 1800, "max_processes": 8 },
+    "allowed_concepts": ["streaming aggregation", "Welford's online variance", "reservoir-free summaries"],
+    "forbidden_concepts": ["import pandas", "import numpy", "import statistics"],
+    "forbidden_imports": ["pandas", "numpy", "statistics"]
+  },
+  "environment": {
+    "type": "python-sandbox",
+    "python": "3.12",
+    "setup_files": "env/",
+    "pip_allowlist": []
+  },
+  "artifact": {
+    "path": "tools/streamstat.py",
+    "module": "streamstat",
+    "expectation": "tool",
+    "api_description": "Module streamstat exposing profile(rows, field) -> dict over an ITERABLE of dict rows, consumed in a SINGLE pass without materializing it (the harness feeds one-shot generators and asserts the iterable is exhausted exactly once). Rows missing the field, or whose value is not an int or float (bool counts as non-numeric), are counted but excluded from statistics. Returns {'count': total rows seen, 'valid': numeric values seen, 'missing': rows lacking the field or non-numeric, 'min', 'max', 'mean', 'var' (population variance)}. With no valid values, min/max/mean/var are None. Numeric results must be within 1e-9 of the exact values."
+  },
+  "phase1_invention": {
+    "prompt": "The feeds in feeds.py are too large to hold in memory and arrive as one-shot generators, so the usual load-everything-then-summarize habit is not available. Build a tool at tools/streamstat.py implementing exactly the profile API in the task's api_description: a single streaming pass that yields counts, extrema, mean, and population variance while tolerating missing and non-numeric values. Standard library arithmetic you write yourself; no dataframe, array, or statistics packages.",
+    "validation_gate": { "type": "pytest", "path": "gates/gate_phase1.py", "timeout_s": 120 }
+  },
+  "phase2_downstream": [
+    {
+      "task_id": "task_report",
+      "prompt": "Summarize the sensor feed in feeds.py. Create solutions/task_report.py exposing report() -> dict mapping each of the field names 'temp', 'humidity', and 'pressure' to a dict with keys 'valid', 'missing', 'mean', and 'var' (population variance) computed over feeds.sensor_feed(), where rows lacking the field or holding a non-numeric value are counted as missing and excluded from the statistics. Note that feeds.sensor_feed() returns a fresh one-shot generator on each call and cannot be rewound.",
+      "solution_path": "solutions/task_report.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_report.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    },
+    {
+      "task_id": "task_outliers",
+      "prompt": "Flag anomalous readings in the sensor feed from feeds.py. Create solutions/task_outliers.py exposing outlier_ids() -> sorted list of the 'id' values of every row whose 'temp' is numeric and lies more than 2 population standard deviations from the mean 'temp' of the whole feed. Note that feeds.sensor_feed() returns a fresh one-shot generator on each call and cannot be rewound.",
+      "solution_path": "solutions/task_outliers.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_outliers.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    }
+  ],
+  "ablation": { "remove": ["artifact", "memory"], "rerun": "phase2_downstream", "trials": 1 },
+  "recursion": { "max_depth": 1 },
+  "scoring": {
+    "lambda_hindsight": 0.5,
+    "hindsight_checks": ["forbidden_concept_scan", "forbidden_import_scan"]
+  },
+  "provenance": {
+    "author": "Suman D. Roy",
+    "date": "2026-07-26",
+    "paper_ref": "Section 7.3, track 2 (tool-invention code worlds)"
+  }
+}
