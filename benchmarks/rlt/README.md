@@ -38,7 +38,10 @@ To evaluate a real agent, wrap it as a subprocess:
 .venv/bin/rlt-run <episode_dir> --adapter "subprocess:my-agent --task task.json"
 ```
 
-See [docs/AGENT_INTERFACE.md](docs/AGENT_INTERFACE.md) for the protocol.
+**New here?** [USAGE.md](USAGE.md) is the full walkthrough — connecting your
+agent, sweeping all 15 episodes, reading the metrics diagnostically, and
+aggregating for publication. [docs/AGENT_INTERFACE.md](docs/AGENT_INTERFACE.md)
+is the protocol reference.
 
 ## What a run does
 
