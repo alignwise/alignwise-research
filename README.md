@@ -21,6 +21,8 @@ agent invents a tool, a hidden gate validates it, the tool travels into
 harder tasks that never mention it, and an ablation rerun establishes that
 the improvement was caused by the tool rather than by luck or extra context.
 
+- [**How to use it**](benchmarks/rlt/USAGE.md) — the walkthrough: connect
+  your agent, run the episodes, read the results
 - [Episode data](datasets/rlt-bench/) — 15 episodes, CC-BY-4.0
   ([datasheet](datasets/rlt-bench/DATASHEET.md))
 - [Harness](benchmarks/rlt/) — MIT, works with any agent stack

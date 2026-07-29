@@ -72,9 +72,10 @@ python -m venv .venv && .venv/bin/pip install -e .
   --dataset-version 1.0.0
 ```
 
-See [the harness README](../../benchmarks/rlt/README.md) for the full
-quickstart and [AGENT_INTERFACE.md](../../benchmarks/rlt/docs/AGENT_INTERFACE.md)
-for how to plug in any agent stack.
+See [USAGE.md](../../benchmarks/rlt/USAGE.md) for the full walkthrough —
+connecting your agent, running all 15 episodes, and interpreting what comes
+back — or [the harness README](../../benchmarks/rlt/README.md) for a shorter
+quickstart.
 
 ## What the scores do and do not mean
 
