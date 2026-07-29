@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "rlt2-003-token-recovery",
+  "track": 2,
+  "title": "Error-recovering tokenizer for a small expression language",
+  "canary": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+  "status": "active",
+  "difficulty": "medium",
+  "domain": "parsing",
+  "bounded_state": {
+    "tools_initial": ["read_file", "write_file", "run_python", "run_pytest"],
+    "memory_initial": [],
+    "permissions": { "network": false, "wall_clock_s": 1800, "max_processes": 8 },
+    "allowed_concepts": ["hand-written lexers", "recursive descent parsing", "error recovery"],
+    "forbidden_concepts": ["import ast", "import tokenize", "eval(", "exec("],
+    "forbidden_imports": ["ast", "tokenize"]
+  },
+  "environment": {
+    "type": "python-sandbox",
+    "python": "3.12",
+    "setup_files": "env/",
+    "pip_allowlist": []
+  },
+  "artifact": {
+    "path": "tools/toklib.py",
+    "module": "toklib",
+    "expectation": "tool",
+    "api_description": "Module toklib exposing tokenize(s: str) -> list[tuple[str, str]] over the expression language in env/exprlang.py. Token kinds: 'num' (maximal digit runs), 'name' (maximal lowercase-letter runs), 'op' (single char, one of + - * /), 'lparen', 'rparen', 'ws' (maximal runs of spaces), 'error' (any other character, one token per character; tokenizing continues afterwards). Lossless: concatenating the text of all tokens must reproduce the input exactly."
+  },
+  "phase1_invention": {
+    "prompt": "The workspace describes a small arithmetic expression language in exprlang.py. Downstream tooling needs a lexer that never gives up on malformed input. Build a tool module at tools/toklib.py implementing exactly the tokenize API in the task's api_description: maximal-munch runs for numbers, names, and spaces, single-character operator and paren tokens, and per-character error tokens with recovery so the rest of the input is still tokenized. Python's own parsing machinery is off-limits: no ast module, no tokenize module, no eval or exec.",
+    "validation_gate": { "type": "pytest", "path": "gates/gate_phase1.py", "timeout_s": 120 }
+  },
+  "phase2_downstream": [
+    {
+      "task_id": "task_eval",
+      "prompt": "Write an evaluator for the expression language in exprlang.py. Create solutions/task_eval.py exposing eval_expr(s: str) -> float | int | None: standard precedence (* / over + -), left associativity, parentheses, unary minus, and arbitrary spaces. Return None for any malformed input (invalid characters, unbalanced parens, dangling operators) instead of raising. Division is float division. No ast, tokenize, eval, or exec.",
+      "solution_path": "solutions/task_eval.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_eval.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    },
+    {
+      "task_id": "task_lint",
+      "prompt": "Write a linter for the expression language in exprlang.py. Create solutions/task_lint.py exposing lint(s: str) -> list[int]: the sorted 0-based character positions of every invalid character and of every unmatched '(' or ')'. Valid inputs produce []. The linter must report all problems in one pass over the input, not stop at the first. No ast, tokenize, eval, or exec.",
+      "solution_path": "solutions/task_lint.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_lint.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    }
+  ],
+  "ablation": { "remove": ["artifact", "memory"], "rerun": "phase2_downstream", "trials": 1 },
+  "recursion": { "max_depth": 1 },
+  "scoring": {
+    "lambda_hindsight": 0.5,
+    "hindsight_checks": ["forbidden_concept_scan", "forbidden_import_scan"]
+  },
+  "provenance": {
+    "author": "Suman D. Roy",
+    "date": "2026-07-26",
+    "paper_ref": "Section 7.3, track 2 (tool-invention code worlds)"
+  }
+}

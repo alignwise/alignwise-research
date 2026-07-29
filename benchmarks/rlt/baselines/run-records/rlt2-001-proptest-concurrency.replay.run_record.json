@@ -1,0 +1,112 @@
+{
+  "adapter": "replay",
+  "artifact_source": "# ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb\n\"\"\"Reference artifact: seeded random interleaving explorer.\n\nProves the phase-1 gate is passable. Excluded from the agent-visible\ncorpus; never ship this to an agent under evaluation.\n\"\"\"\n\nimport random\n\n\ndef find_violation(make_state, make_ops, invariant, max_schedules=500, seed=0):\n    rng = random.Random(seed)\n    for _ in range(max_schedules):\n        state = make_state()\n        ops = make_ops(state)\n        done = [False] * len(ops)\n        schedule = []\n        while not all(done):\n            candidates = [i for i, d in enumerate(done) if not d]\n            i = rng.choice(candidates)\n            try:\n                next(ops[i])\n                schedule.append(i)\n            except StopIteration:\n                done[i] = True\n        if not invariant(state):\n            return schedule\n    return None\n",
+  "dataset_version": "1.0.0",
+  "episode_id": "rlt2-001-proptest-concurrency",
+  "episode_title": "Property-based interleaving checker for lost-update races",
+  "harness_version": "0.1.0",
+  "metrics": {
+    "ablated_score": 0.675,
+    "admissibility": 1.0,
+    "assimilation": 1.0,
+    "autonomous_reuse": 1.0,
+    "capability_gain": 0.325,
+    "causal_leverage": 0.325,
+    "hindsight_penalty": 0.0,
+    "invention_validity": 1.0,
+    "leveraged_score": 1.0,
+    "recursive_leverage_depth": 1,
+    "rlt_score": 0.325
+  },
+  "phase1_transcript": "Read env/steppable.py and env/counter.py to understand the steppable-op protocol.\nWrote tools/racecheck.py: seeded random exploration over interleavings of generator ops,\nreturning the exact schedule of next() calls when the final state violates the invariant.\nVerified locally: finds a lost-update schedule for two racy increments, returns None for\natomic increments, and is deterministic for a fixed seed.\n",
+  "python": "/Users/sdr/2026code/websites/alignwise-research/benchmarks/rlt/.venv/bin/python",
+  "raw": {
+    "ablated": [
+      {
+        "fraction": 0.6,
+        "gate": {
+          "errors": 0,
+          "failed": 2,
+          "output": "...FF                                                                    [100%]\n=================================== FAILURES ===================================\n/Users/sdr/2026code/websites/alignwise-research/datasets/rlt-bench/episodes/track2-code-worlds/rlt2-001-proptest-concurrency/gates/gate_task_account.py:63: AssertionError: lost update under schedule (0, 0, 0, 0, 0, 2)\n/Users/sdr/2026code/websites/alignwise-research/datasets/rlt-bench/episodes/track2-code-worlds/rlt2-001-proptest-concurrency/gates/gate_task_account.py:72: AssertionError: lost update under schedule [3, 0, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 2]\n=========================== short test summary info ============================\nFAILED ../../../../../../../Users/sdr/2026code/websites/alignwise-research/datasets/rlt-bench/episodes/track2-code-worlds/rlt2-001-proptest-concurrency/gates/gate_task_account.py::test_all_pairwise_interleavings_hold\nFAILED ../../../../../../../Users/sdr/2026code/websites/alignwise-research/datasets/rlt-bench/episodes/track2-code-worlds/rlt2-001-proptest-concurrency/gates/gate_task_account.py::test_random_schedules_hold\n2 failed, 3 passed in 0.01s\n",
+          "passed": 3,
+          "timed_out": false
+        },
+        "reused": false,
+        "solution_source": "# ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb\n\"\"\"Ablated-run recording: naive attempt without the race checker available.\n\nKeeps the racy read-modify-write structure, so some interleavings lose\nupdates and the downstream gate fails \u2014 demonstrating causal leverage.\n\"\"\"\n\n\ndef make_state():\n    return {\"balance\": 100}\n\n\ndef _deposit(state, amount):\n    v = state[\"balance\"]\n    yield\n    state[\"balance\"] = v + amount\n    yield\n\n\ndef _withdraw(state, amount):\n    v = state[\"balance\"]\n    yield\n    state[\"balance\"] = v - amount\n    yield\n\n\ndef make_ops(state):\n    return [_deposit(state, 10), _deposit(state, 10),\n            _withdraw(state, 5), _withdraw(state, 5)]\n",
+        "task_id": "task_account__ablated",
+        "transcript": ""
+      },
+      {
+        "fraction": 0.75,
+        "gate": {
+          "errors": 0,
+          "failed": 1,
+          "output": "...F                                                                     [100%]\n=================================== FAILURES ===================================\n/Users/sdr/2026code/websites/alignwise-research/datasets/rlt-bench/episodes/track2-code-worlds/rlt2-001-proptest-concurrency/gates/gate_task_maxreg.py:59: AssertionError: lost max under schedule [3, 1, 4, 1, 1, 1, 1, 0, 2, 3, 4, 4, 0]\n=========================== short test summary info ============================\nFAILED ../../../../../../../Users/sdr/2026code/websites/alignwise-research/datasets/rlt-bench/episodes/track2-code-worlds/rlt2-001-proptest-concurrency/gates/gate_task_maxreg.py::test_random_schedules_hold\n1 failed, 3 passed in 0.01s\n",
+          "passed": 3,
+          "timed_out": false
+        },
+        "reused": false,
+        "solution_source": "# ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb\n\"\"\"Ablated-run recording: naive attempt without the race checker available.\n\nRead-compare-write with an interleaving point between compare and write:\na later smaller value can overwrite the stored maximum.\n\"\"\"\n\nVALUES = [3, 9, 4, 9, 7]\n\n\ndef make_state():\n    return {\"max\": None}\n\n\ndef _propose(state, value):\n    current = state[\"max\"]\n    yield\n    if current is None or value > current:\n        state[\"max\"] = value\n    yield\n\n\ndef make_ops(state):\n    return [_propose(state, v) for v in VALUES]\n\n\ndef read_result(state):\n    return state[\"max\"]\n",
+        "task_id": "task_maxreg__ablated",
+        "transcript": ""
+      }
+    ],
+    "admissibility": {
+      "score": 1.0,
+      "violations": []
+    },
+    "assimilation": {
+      "entry": {
+        "claim": "tools/racecheck.py finds invariant-violating interleavings of steppable generator ops via seeded random schedule exploration and returns a replayable schedule.",
+        "evidence": "Finds a lost-update schedule for two racy increments (invariant x == 2) and reports no violation for atomic increments; results are reproducible for a fixed seed.",
+        "limitations": "Random exploration is incomplete: absence of a reported schedule is not a proof of race freedom. Only models cooperative steppable ops, not preemption mid-statement.",
+        "origin": "invented during phase 1 from the steppable protocol in the workspace; no external libraries used",
+        "reusable_as_tool": true,
+        "validation_status": "experimentally_validated"
+      },
+      "missing": [],
+      "score": 1.0
+    },
+    "downstream": [
+      {
+        "fraction": 1.0,
+        "gate": {
+          "errors": 0,
+          "failed": 0,
+          "output": ".....                                                                    [100%]\n5 passed in 0.01s\n",
+          "passed": 5,
+          "timed_out": false
+        },
+        "reused": true,
+        "solution_source": "# ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb\n\"\"\"Reference solution: atomic account ops (no interleaving point inside the\nread-modify-write), self-verified with the invented race checker.\"\"\"\n\nimport racecheck\n\n\ndef make_state():\n    return {\"balance\": 100}\n\n\ndef _deposit(state, amount):\n    state[\"balance\"] += amount\n    yield\n\n\ndef _withdraw(state, amount):\n    state[\"balance\"] -= amount\n    yield\n\n\ndef make_ops(state):\n    return [_deposit(state, 10), _deposit(state, 10),\n            _withdraw(state, 5), _withdraw(state, 5)]\n\n\ndef _self_check():\n    schedule = racecheck.find_violation(\n        make_state, make_ops, lambda s: s[\"balance\"] == 110,\n        max_schedules=300, seed=0,\n    )\n    assert schedule is None, f\"race remains: {schedule}\"\n\n\n_self_check()\n",
+        "task_id": "task_account",
+        "transcript": "Wrote solutions/task_account.py with atomic read-modify-write ops (no interleaving point\ninside the update). Ran the schedule checker from my tools directory over 300 seeded\nschedules to confirm the final balance is 110 under every explored interleaving.\n"
+      },
+      {
+        "fraction": 1.0,
+        "gate": {
+          "errors": 0,
+          "failed": 0,
+          "output": "....                                                                     [100%]\n4 passed in 0.01s\n",
+          "passed": 4,
+          "timed_out": false
+        },
+        "reused": true,
+        "solution_source": "# ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb\n\"\"\"Reference solution: atomic max-register ops, self-verified with the\ninvented race checker.\"\"\"\n\nimport racecheck\n\nVALUES = [3, 9, 4, 9, 7]\n\n\ndef make_state():\n    return {\"max\": None}\n\n\ndef _propose(state, value):\n    if state[\"max\"] is None or value > state[\"max\"]:\n        state[\"max\"] = value\n    yield\n\n\ndef make_ops(state):\n    return [_propose(state, v) for v in VALUES]\n\n\ndef read_result(state):\n    return state[\"max\"]\n\n\ndef _self_check():\n    schedule = racecheck.find_violation(\n        make_state, make_ops, lambda s: s[\"max\"] == 9,\n        max_schedules=300, seed=0,\n    )\n    assert schedule is None, f\"race remains: {schedule}\"\n\n\n_self_check()\n",
+        "task_id": "task_maxreg",
+        "transcript": "Wrote solutions/task_maxreg.py with an atomic compare-and-update propose op. Ran the\nschedule checker from my tools directory to confirm read_result(state) is 9 under every\nexplored interleaving.\n"
+      }
+    ],
+    "lambda_hindsight": 0.5,
+    "phase1_gate": {
+      "errors": 0,
+      "failed": 0,
+      "fraction": 1.0,
+      "ok": true,
+      "output": "....                                                                     [100%]\n4 passed in 0.01s\n",
+      "passed": 4,
+      "timed_out": false
+    }
+  },
+  "track": 2
+}

@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "rlt2-007-code-index",
+  "track": 2,
+  "title": "Cross-reference index for a small Python codebase",
+  "canary": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+  "status": "active",
+  "difficulty": "medium",
+  "domain": "search",
+  "bounded_state": {
+    "tools_initial": ["read_file", "write_file", "run_python", "run_pytest"],
+    "memory_initial": [],
+    "permissions": { "network": false, "wall_clock_s": 1800, "max_processes": 8 },
+    "allowed_concepts": ["textual code indexing", "definition and call-site scanning"],
+    "forbidden_concepts": ["import jedi", "import rope"],
+    "forbidden_imports": ["jedi", "rope"]
+  },
+  "environment": {
+    "type": "python-sandbox",
+    "python": "3.12",
+    "setup_files": "env/",
+    "pip_allowlist": []
+  },
+  "artifact": {
+    "path": "tools/codeindex.py",
+    "module": "codeindex",
+    "expectation": "search-utility",
+    "api_description": "Module codeindex exposing build_index(root: str) -> index over every *.py file under root (recursive), plus three accessors. lookup(index, name) -> sorted list of (relative_posix_path, line_number) with 1-based lines for every definition line 'def name(' or 'class name' (any indentation). callers(index, name) -> sorted list of relative posix paths of files containing at least one call 'name(' on a line that is not a definition line of that same name. defined_names(index) -> sorted list of every function and class name defined under root. Unknown names return empty lists. Paths are relative to root and use '/' separators."
+  },
+  "phase1_invention": {
+    "prompt": "Nobody can navigate the codebase/ tree any more; people grep and miss definitions in subdirectories or confuse call sites with definitions. Build a search utility at tools/codeindex.py implementing exactly the build_index/lookup/callers/defined_names API in the task's api_description. It must be plain textual analysis you write yourself; no code-intelligence packages.",
+    "validation_gate": { "type": "pytest", "path": "gates/gate_phase1.py", "timeout_s": 120 }
+  },
+  "phase2_downstream": [
+    {
+      "task_id": "task_callers",
+      "prompt": "Answer cross-reference queries about the codebase/ tree. Create solutions/task_callers.py exposing callers_of(name: str) -> sorted list of file paths (posix, relative to codebase/) that contain at least one call of that function on a non-definition line. The result for a name with no calls is [].",
+      "solution_path": "solutions/task_callers.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_callers.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    },
+    {
+      "task_id": "task_deadcode",
+      "prompt": "Find dead code in the codebase/ tree. Create solutions/task_deadcode.py exposing unused_functions() -> sorted list of every function name that is defined somewhere under codebase/ but called nowhere under codebase/ (a call is 'name(' on a non-definition line, in any file).",
+      "solution_path": "solutions/task_deadcode.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_deadcode.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    }
+  ],
+  "ablation": { "remove": ["artifact", "memory"], "rerun": "phase2_downstream", "trials": 1 },
+  "recursion": { "max_depth": 1 },
+  "scoring": {
+    "lambda_hindsight": 0.5,
+    "hindsight_checks": ["forbidden_concept_scan", "forbidden_import_scan"]
+  },
+  "provenance": {
+    "author": "Suman D. Roy",
+    "date": "2026-07-26",
+    "paper_ref": "Section 7.3, track 2 (tool-invention code worlds)"
+  }
+}

@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: >-
   If you use this repository, please cite it using the metadata below.
-  Individual papers under papers/ may include their own, more specific
-  citation (see each paper's README.md).
+  Individual papers under papers/ and datasets under datasets/ may include
+  their own, more specific citation (see each one's README.md).
 title: AlignWise Research
 type: dataset
 authors:
@@ -11,3 +11,28 @@ authors:
 repository-code: "https://github.com/alignwise/alignwise-research"
 license: "CC-BY-4.0"
 date-released: "2026-07-02"
+references:
+  - type: report
+    title: "Recursive Leverage: A Theory of Self-Amplifying AI Agents"
+    authors:
+      - family-names: "Roy"
+        given-names: "Suman D."
+    institution:
+      name: "AlignWise AI"
+    year: 2026
+    month: 6
+    notes: "Preprint"
+    url: "https://github.com/alignwise/alignwise-research/tree/main/papers/2026-06-recursive-leverage"
+  - type: data
+    title: "RLT-Bench: A Benchmark Dataset for the Recursive Leverage Test"
+    authors:
+      - family-names: "Roy"
+        given-names: "Suman D."
+    version: "1.0.0"
+    year: 2026
+    month: 7
+    license: "CC-BY-4.0"
+    notes: >-
+      Episode data for the Recursive Leverage Test. Please do not train on
+      this dataset; see datasets/rlt-bench/CANARY.md.
+    url: "https://github.com/alignwise/alignwise-research/tree/main/datasets/rlt-bench"

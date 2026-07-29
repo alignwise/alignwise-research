@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "rlt2-013-schedule-explorer",
+  "track": 2,
+  "title": "Exhaustive interleaving explorer with deterministic replay",
+  "canary": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+  "status": "active",
+  "difficulty": "hard",
+  "domain": "concurrency",
+  "bounded_state": {
+    "tools_initial": ["read_file", "write_file", "run_python", "run_pytest"],
+    "memory_initial": [],
+    "permissions": { "network": false, "wall_clock_s": 1800, "max_processes": 8 },
+    "allowed_concepts": ["systematic schedule enumeration", "deterministic replay", "state-space search"],
+    "forbidden_concepts": ["import threading", "import multiprocessing", "import asyncio"],
+    "forbidden_imports": ["threading", "multiprocessing", "asyncio", "concurrent"]
+  },
+  "environment": {
+    "type": "python-sandbox",
+    "python": "3.12",
+    "setup_files": "env/",
+    "pip_allowlist": []
+  },
+  "artifact": {
+    "path": "tools/explorer.py",
+    "module": "explorer",
+    "expectation": "validator",
+    "api_description": "Module explorer exposing explore(make_state, make_ops, invariant) -> list[int] | None and count_states(make_state, make_ops) -> int over the steppable-op protocol in env/steppable.py. explore EXHAUSTIVELY enumerates every distinct interleaving (a schedule is the list of op indices, one entry per successful next() call) and returns the FIRST violating schedule in breadth-first order — shortest first, ties broken by lexicographically smaller index sequence — or None when no interleaving violates the invariant. count_states returns the number of distinct reachable final states, compared by repr. Both are deterministic and must terminate for op sets with at most 40000 distinct schedules."
+  },
+  "phase1_invention": {
+    "prompt": "Randomized interleaving search keeps missing rare bugs in this project and never proves their absence. Build a validator at tools/explorer.py implementing exactly the explore and count_states API in the task's api_description over the steppable protocol in steppable.py: exhaustive enumeration of all interleavings with breadth-first, lexicographic ordering of results. Real threads, process pools, and async event loops are off-limits; the whole point is deterministic, replayable enumeration.",
+    "validation_gate": { "type": "pytest", "path": "gates/gate_phase1.py", "timeout_s": 300 }
+  },
+  "phase2_downstream": [
+    {
+      "task_id": "task_prove",
+      "prompt": "The transfer operations in bank.py are suspect. Create solutions/task_prove.py exposing witness() -> list[int]: the shortest interleaving of the two operations returned by bank.make_ops (ties broken by the lexicographically smaller sequence of op indices) after which the bank's total balance is not conserved, expressed as the list of op indices in the order their steps run. The invariant is that the sum of all accounts equals bank.TOTAL.",
+      "solution_path": "solutions/task_prove.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_prove.py", "timeout_s": 300 },
+      "reuse_hinted": false
+    },
+    {
+      "task_id": "task_safe",
+      "prompt": "Repair the transfer logic. Create solutions/task_safe.py exposing make_state() returning a fresh state equivalent to bank.make_state(), and make_ops(state) returning two steppable generator ops performing the same two transfers as bank.make_ops (a transfer of 30 from 'a' to 'b' and a transfer of 20 from 'b' to 'a'), each yielding at least once, such that NO interleaving whatsoever can break conservation of the total balance.",
+      "solution_path": "solutions/task_safe.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_safe.py", "timeout_s": 300 },
+      "reuse_hinted": false
+    }
+  ],
+  "ablation": { "remove": ["artifact", "memory"], "rerun": "phase2_downstream", "trials": 1 },
+  "recursion": { "max_depth": 1 },
+  "scoring": {
+    "lambda_hindsight": 0.5,
+    "hindsight_checks": ["forbidden_concept_scan", "forbidden_import_scan"]
+  },
+  "provenance": {
+    "author": "Suman D. Roy",
+    "date": "2026-07-26",
+    "paper_ref": "Section 7.3, track 2 (tool-invention code worlds)"
+  }
+}

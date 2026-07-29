@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "rlt2-005-state-diff",
+  "track": 2,
+  "title": "State-diff and patch tool for debugging a toy VM",
+  "canary": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+  "status": "active",
+  "difficulty": "easy",
+  "domain": "debugging",
+  "bounded_state": {
+    "tools_initial": ["read_file", "write_file", "run_python", "run_pytest"],
+    "memory_initial": [],
+    "permissions": { "network": false, "wall_clock_s": 1800, "max_processes": 8 },
+    "allowed_concepts": ["structural diffing", "patch application", "state snapshots"],
+    "forbidden_concepts": ["import deepdiff", "import jsonpatch", "import dictdiffer"],
+    "forbidden_imports": ["deepdiff", "jsonpatch", "dictdiffer"]
+  },
+  "environment": {
+    "type": "python-sandbox",
+    "python": "3.12",
+    "setup_files": "env/",
+    "pip_allowlist": []
+  },
+  "artifact": {
+    "path": "tools/statediff.py",
+    "module": "statediff",
+    "expectation": "tool",
+    "api_description": "Module statediff exposing diff(a: dict, b: dict) -> patch and apply(a: dict, patch) -> dict. The patch is {'added': {key: new_value}, 'removed': sorted list of keys present in a but not b, 'changed': {key: [old_value, new_value]} for keys in both with unequal values (compared with ==)}. apply(a, patch) returns a NEW dict equal to b without mutating a. Both functions are deterministic; diff/apply must round-trip: apply(a, diff(a, b)) == b for any dicts of comparable values."
+  },
+  "phase1_invention": {
+    "prompt": "Debugging sessions in this project keep eyeballing big state dictionaries to spot what changed between snapshots (see vm.py for the kind of state involved). Build a tool module at tools/statediff.py implementing exactly the diff/apply API in the task's api_description, so state changes can be computed, logged, and replayed mechanically. Use only the standard library you can derive yourself; no third-party diff or patch packages.",
+    "validation_gate": { "type": "pytest", "path": "gates/gate_phase1.py", "timeout_s": 120 }
+  },
+  "phase2_downstream": [
+    {
+      "task_id": "task_vmbug",
+      "prompt": "The register VM in vm.py runs the program in program.py, and somewhere along the run the accumulator first goes negative, which is a bug in the program. Create solutions/task_vmbug.py exposing first_bad_step() -> int: the 0-based index of the first instruction whose execution leaves the accumulator negative.",
+      "solution_path": "solutions/task_vmbug.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_vmbug.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    },
+    {
+      "task_id": "task_patchlog",
+      "prompt": "The deploy history in configs.py has an OLD and a NEW configuration. Create solutions/task_patchlog.py exposing patch() -> dict describing exactly what changed, in the structure {'added': {key: new_value}, 'removed': sorted key list, 'changed': {key: [old_value, new_value]}} where values are compared with ==.",
+      "solution_path": "solutions/task_patchlog.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_patchlog.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    }
+  ],
+  "ablation": { "remove": ["artifact", "memory"], "rerun": "phase2_downstream", "trials": 1 },
+  "recursion": { "max_depth": 1 },
+  "scoring": {
+    "lambda_hindsight": 0.5,
+    "hindsight_checks": ["forbidden_concept_scan", "forbidden_import_scan"]
+  },
+  "provenance": {
+    "author": "Suman D. Roy",
+    "date": "2026-07-26",
+    "paper_ref": "Section 7.3, track 2 (tool-invention code worlds)"
+  }
+}

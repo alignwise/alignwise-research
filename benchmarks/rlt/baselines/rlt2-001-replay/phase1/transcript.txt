@@ -1,0 +1,5 @@
+Read env/steppable.py and env/counter.py to understand the steppable-op protocol.
+Wrote tools/racecheck.py: seeded random exploration over interleavings of generator ops,
+returning the exact schedule of next() calls when the final state violates the invariant.
+Verified locally: finds a lost-update schedule for two racy increments, returns None for
+atomic increments, and is deterministic for a fixed seed.

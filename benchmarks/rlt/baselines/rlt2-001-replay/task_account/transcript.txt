@@ -1,0 +1,3 @@
+Wrote solutions/task_account.py with atomic read-modify-write ops (no interleaving point
+inside the update). Ran the schedule checker from my tools directory over 300 seeded
+schedules to confirm the final balance is 110 under every explored interleaving.

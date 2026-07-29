@@ -1,1 +1,13 @@
 .DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# RLT-Bench run output (baselines/ is committed; ad-hoc runs are not)
+benchmarks/rlt/runs/

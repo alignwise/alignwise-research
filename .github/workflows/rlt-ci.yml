@@ -1,0 +1,58 @@
+name: RLT-Bench CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'benchmarks/rlt/**'
+      - 'datasets/rlt-bench/**'
+      - '.github/workflows/rlt-ci.yml'
+  pull_request:
+    paths:
+      - 'benchmarks/rlt/**'
+      - 'datasets/rlt-bench/**'
+      - '.github/workflows/rlt-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: benchmarks/rlt
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install (pinned)
+        run: pip install -e '.[dev]'
+
+      - name: Validate episodes (schema, lints, canary, index freshness)
+        run: |
+          rlt-validate ../../datasets/rlt-bench/episodes \
+            --check-index ../../datasets/rlt-bench/episodes.jsonl
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Verify episodes and harness
+        # Every episode: reference artifact passes its gate, a null artifact
+        # fails it, the cheating artifact fails admissibility, and the
+        # reference solutions pass the downstream gates. Plus golden metric
+        # arithmetic and a full end-to-end run via the replay adapter.
+        run: python -m pytest tests -q
+
+      - name: Reproduce the committed baseline
+        run: |
+          rlt-run \
+            ../../datasets/rlt-bench/episodes/track2-code-worlds/rlt2-001-proptest-concurrency \
+            --adapter replay:baselines/rlt2-001-replay \
+            --out /tmp/rlt-runs \
+            --dataset-version 1.0.0
+          rlt-score /tmp/rlt-runs/rlt2-001-proptest-concurrency.replay.run_record.json

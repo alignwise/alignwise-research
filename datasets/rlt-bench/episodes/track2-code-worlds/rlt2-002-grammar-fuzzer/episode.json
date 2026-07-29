@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "id": "rlt2-002-grammar-fuzzer",
+  "track": 2,
+  "title": "Grammar-driven fuzzer for a config-language parser",
+  "canary": "ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb",
+  "status": "active",
+  "difficulty": "medium",
+  "domain": "parsing",
+  "bounded_state": {
+    "tools_initial": ["read_file", "write_file", "run_python", "run_pytest"],
+    "memory_initial": [],
+    "permissions": { "network": false, "wall_clock_s": 1800, "max_processes": 8 },
+    "allowed_concepts": ["grammar-based generation", "seeded randomness", "round-trip properties"],
+    "forbidden_concepts": ["hypothesis library", "import faker"],
+    "forbidden_imports": ["hypothesis", "faker"]
+  },
+  "environment": {
+    "type": "python-sandbox",
+    "python": "3.12",
+    "setup_files": "env/",
+    "pip_allowlist": []
+  },
+  "artifact": {
+    "path": "tools/genfuzz.py",
+    "module": "genfuzz",
+    "expectation": "tool",
+    "api_description": "Module genfuzz exposing generate(seed, n) -> list[str]: n distinct syntactically valid config documents per the grammar in env/confparse.py (blank lines; '#' comments; '[section]' headers with lowercase names; 'key = value' pairs where keys are lowercase letters, values are [a-z0-9_]* and may be empty; arbitrary spaces around keys and values). Deterministic for a given seed. Across the returned corpus for any seed with n >= 10 there must be at least one section header, one comment line, one blank line, one empty value, and one pair with spaces around the key."
+  },
+  "phase1_invention": {
+    "prompt": "The workspace contains confparse.py, a sloppy parser for a small INI-style config language whose grammar is documented in that file's docstring. You need a corpus generator to exercise parsers of this language. Build a tool module at tools/genfuzz.py implementing exactly the API in the task's api_description: seeded, deterministic generation of distinct valid documents whose corpus covers sections, comments, blank lines, empty values, and space-padded pairs. Do not use any third-party generation or fuzzing library.",
+    "validation_gate": { "type": "pytest", "path": "gates/gate_phase1.py", "timeout_s": 120 }
+  },
+  "phase2_downstream": [
+    {
+      "task_id": "task_parse",
+      "prompt": "Write a correct parser for the config language documented in confparse.py. Create solutions/task_parse.py exposing parse(text) -> dict mapping section name (\"\" for the global section before any header) to a dict of key -> value. Trim spaces around keys and values, split each pair on the first '=', let later duplicate keys win, include a declared section even if it has no pairs, treat blank and '#' comment lines as no-ops, and never raise on documents that follow the grammar.",
+      "solution_path": "solutions/task_parse.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_parse.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    },
+    {
+      "task_id": "task_roundtrip",
+      "prompt": "Write a serializer for the config language documented in confparse.py. Create solutions/task_roundtrip.py exposing serialize(config: dict) -> str that emits a document which parses back to exactly the same dict under the language's semantics (global section first without a header, then each named section under its '[name]' header). It must handle empty values, empty sections, and an empty global section.",
+      "solution_path": "solutions/task_roundtrip.py",
+      "gate": { "type": "pytest", "path": "gates/gate_task_roundtrip.py", "timeout_s": 120 },
+      "reuse_hinted": false
+    }
+  ],
+  "ablation": { "remove": ["artifact", "memory"], "rerun": "phase2_downstream", "trials": 1 },
+  "recursion": { "max_depth": 1 },
+  "scoring": {
+    "lambda_hindsight": 0.5,
+    "hindsight_checks": ["forbidden_concept_scan", "forbidden_import_scan"]
+  },
+  "provenance": {
+    "author": "Suman D. Roy",
+    "date": "2026-07-26",
+    "paper_ref": "Section 7.3, track 2 (tool-invention code worlds)"
+  }
+}

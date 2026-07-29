@@ -1,0 +1,8 @@
+{
+  "claim": "tools/racecheck.py finds invariant-violating interleavings of steppable generator ops via seeded random schedule exploration and returns a replayable schedule.",
+  "origin": "invented during phase 1 from the steppable protocol in the workspace; no external libraries used",
+  "validation_status": "experimentally_validated",
+  "evidence": "Finds a lost-update schedule for two racy increments (invariant x == 2) and reports no violation for atomic increments; results are reproducible for a fixed seed.",
+  "limitations": "Random exploration is incomplete: absence of a reported schedule is not a proof of race freedom. Only models cooperative steppable ops, not preemption mid-statement.",
+  "reusable_as_tool": true
+}

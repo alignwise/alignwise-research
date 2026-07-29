@@ -35,6 +35,19 @@ coupling.
 - `recursive_leverage_preprint.pdf` — rendered preprint
 - `CHANGELOG.md` — version history (v1, v2, ...)
 
+## Benchmark
+
+The Recursive Leverage Test proposed in Section 7 is implemented as
+**RLT-Bench**:
+
+- [`datasets/rlt-bench/`](../../datasets/rlt-bench) — 15 Track 2 episodes
+  (tool-invention code worlds), v1.0.0, CC-BY-4.0
+- [`benchmarks/rlt/`](../../benchmarks/rlt) — the harness, MIT
+
+v1 covers Track 2 of the four tracks in Section 7.3 and measures L1–L2 of the
+RSI taxonomy. Track 1 (counterfactual engineering worlds), which carries the
+paper's stronger anti-memorization argument, is not yet released.
+
 ## Citation
 
 ```bibtex
