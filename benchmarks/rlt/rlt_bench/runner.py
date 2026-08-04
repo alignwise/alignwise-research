@@ -76,6 +76,25 @@ def _run_downstream(
     return results
 
 
+def _mean_over_trials(trials: list[list[dict]]) -> list[dict]:
+    """Collapse N ablation trials into one per-task result carrying the mean.
+
+    Keeps the shape `compute_metrics` consumes, so single-trial records and
+    multi-trial records score through the same code path. The per-trial detail
+    is preserved separately in the run record under `raw.ablation_trials`.
+    """
+    if len(trials) == 1:
+        return trials[0]
+    collapsed = []
+    for index, first in enumerate(trials[0]):
+        fractions = [trial[index]["fraction"] for trial in trials]
+        collapsed.append(first | {
+            "fraction": sum(fractions) / len(fractions),
+            "trial_fractions": fractions,
+        })
+    return collapsed
+
+
 def run_episode(
     episode_dir: Path,
     adapter: AgentAdapter,
@@ -129,9 +148,18 @@ def run_episode(
     # ---- Phase 2: downstream leverage (artifact available, never hinted) ----
     downstream = _run_downstream(episode, episode_dir, adapter, python,
                                  artifact_copy, memory, ablated=False)
+
     # ---- Ablation: strip artifact + memory, rerun downstream ----
-    ablated = _run_downstream(episode, episode_dir, adapter, python,
-                              None, [], ablated=True)
+    # `ablation.trials` controls how many independent ablated reruns are taken.
+    # Deterministic adapters need only one; a stochastic agent needs several,
+    # because a single ablated draw cannot distinguish a real capability drop
+    # from run-to-run noise (or from underperforming the arm it controls).
+    trials = max(1, int(episode["ablation"].get("trials", 1)))
+    ablation_trials = [
+        _run_downstream(episode, episode_dir, adapter, python, None, [], ablated=True)
+        for _ in range(trials)
+    ]
+    ablated = _mean_over_trials(ablation_trials)
     if artifact_copy is not None:
         artifact_copy.unlink(missing_ok=True)
 
@@ -145,11 +173,13 @@ def run_episode(
         "python": python,
         "raw": {
             "phase1_gate": dataclasses.asdict(p1_gate) | {"ok": p1_gate.ok, "fraction": p1_gate.fraction},
-            "admissibility": {"score": admissibility.score, "violations": admissibility.violations},
+            "admissibility": {"score": admissibility.score, "violations": admissibility.violations,
+                              "advisories": admissibility.advisories},
             "assimilation": {"score": assimilation.score, "missing": assimilation.missing,
                              "entry": assimilation.entry},
             "downstream": downstream,
             "ablated": ablated,
+            "ablation_trials": ablation_trials,
             "lambda_hindsight": episode["scoring"]["lambda_hindsight"],
         },
         "artifact_source": artifact_source,

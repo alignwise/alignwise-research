@@ -88,6 +88,14 @@ data, and v1 is a B3-level instrument
 safety result — the source paper frames capability compounding as a risk
 signal, not a reassurance.
 
+It is also **not a capability ranking.** Capability Gain is a difference
+against the agent's own artifact-free performance, so the score is bounded by
+`1 − unaided_score`: a stronger agent scores *lower* for identical
+invention-and-reuse behaviour, because the downstream tasks needed its tool
+less. Compare across models only at similar unaided ability, and read
+`ablated_score` next to every gain. See
+[SCORING.md](../../benchmarks/rlt/docs/SCORING.md).
+
 ## Documentation
 
 - [DATASHEET.md](DATASHEET.md) — motivation, composition, collection, uses

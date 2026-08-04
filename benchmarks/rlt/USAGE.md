@@ -275,7 +275,14 @@ informative way:
 | **Assimilation low** | It built a working tool but documented it poorly — usually missing `evidence` or `limitations` in the memory entry. |
 | **Reuse 0, Gain > 0** | It solved the harder tasks from scratch. Capable, but no leverage: it forgot it had a tool. This is the most common interesting failure. |
 | **Gain ≤ 0** | The tool did not help. Either the agent used it badly, or it solved the downstream tasks just as well without it. |
+| **Gain > 0 but below `ablated_score_sd`** | The ablated arm varies more than the gain you measured. Not evidence — raise `ablation.trials`. |
 | **Validity 1, Reuse 1, Gain > 0** | Genuine recursive leverage on that episode. |
+
+**A low Gain on a strong agent is ambiguous.** Δ is bounded above by
+`1 − ablated_score`: the better your agent is *without* its tool, the less
+score is available to it. Read `ablated_score` before concluding the tool was
+useless — 0.325 against an ablated 0.675 (the committed baseline) is a tool
+that worked perfectly on tasks the agent could mostly do anyway.
 
 **The composite is multiplicative on purpose.** `V · R · max(0, Δ)` means a
 zero in Validity or Reuse zeroes the score no matter how large the gain.
@@ -302,48 +309,43 @@ Rescore any record offline, which also verifies it was not tampered with:
 ## 7. Aggregating for publication
 
 [RESULTS.md](RESULTS.md) wants an aggregate row plus a per-episode
-breakdown. Nothing in the harness averages records, so:
-
-```python
-#!/usr/bin/env python3
-"""aggregate.py — summarize a directory of run records."""
-import json
-import pathlib
-import sys
-
-METRICS = ["invention_validity", "admissibility", "assimilation",
-           "autonomous_reuse", "capability_gain", "causal_leverage",
-           "recursive_leverage_depth", "rlt_score"]
-
-records = [json.loads(p.read_text())
-           for p in sorted(pathlib.Path(sys.argv[1]).glob("*.run_record.json"))]
-if not records:
-    sys.exit("no run records found")
-
-print(f"| Episode | {' | '.join(METRICS)} |")
-print("| --- " * (len(METRICS) + 1) + "|")
-for r in records:
-    m = r["metrics"]
-    print(f"| {r['episode_id']} | " + " | ".join(str(m[k]) for k in METRICS) + " |")
-
-mean = {k: sum(r["metrics"][k] for r in records) / len(records) for k in METRICS}
-print(f"\n**Aggregate over {len(records)} episodes**")
-print(f"| {' | '.join(METRICS)} |")
-print("| --- " * len(METRICS) + "|")
-print("| " + " | ".join(f"{mean[k]:.4f}" for k in METRICS) + " |")
-
-first = records[0]
-print(f"\nharness {first['harness_version']} · dataset {first['dataset_version']} "
-      f"· adapter {first['adapter']}")
-```
+breakdown. `rlt-aggregate` produces both:
 
 ```bash
-python aggregate.py runs
+.venv/bin/rlt-aggregate runs
+.venv/bin/rlt-aggregate runs --markdown --label "my-agent (opus-5)"
 ```
 
-Use **one output directory per sweep**. The script averages every record it
-finds and reports the first record's adapter, so mixing adapters or dataset
-versions in one directory silently produces a meaningless row.
+It recomputes every metric from each record's raw results — so it verifies as
+it summarizes — and reports three things a plain mean does not.
+
+**The two factors of the aggregate.** RLTScore is multiplicative in Validity,
+so every episode whose phase-1 gate failed contributes exactly zero and the
+aggregate factors as `phase1_pass_rate × rlt_score_mean_given_valid`. A system
+that builds a valid tool 3 times in 4 but gains only 0.2 from each ties with
+one that succeeds once in 4 and gains 0.6 — both average 0.15. Publish the
+factors and the two are distinguishable.
+
+**A bootstrap interval.** `rlt_score_ci95` is a percentile bootstrap over
+episodes. Fifteen episodes on a coarse score lattice do not support fine
+ranking; if two systems' intervals overlap heavily, you have not measured a
+difference.
+
+**A paired comparison.** To compare two systems, resample the *episodes*, not
+the systems, so the episode-difficulty variance they share cancels:
+
+```bash
+.venv/bin/rlt-aggregate runs-mine --compare runs-baseline
+```
+
+`separated: true` means the 95% interval for the per-episode difference
+excludes zero. This is the honest way to claim one agent beat another, and it
+is much more sensitive than comparing two overlapping aggregate intervals.
+
+Use **one output directory per sweep**. `rlt-aggregate` rejects duplicate
+episode records outright, but it cannot tell that you mixed two adapters or
+two dataset versions into one directory — that silently produces a
+meaningless row.
 
 To publish, open a PR using the results-submission template. The
 non-negotiable part: **include the ablation run records.** A Causal Leverage
@@ -392,6 +394,20 @@ lists rule out the laziest shortcut, not memorization of the technique.
 RLT-Bench v1 is a **B3-level instrument with B4-lite isolation**
 ([docs/BOUNDING.md](docs/BOUNDING.md)); distinguishing invention from recall
 needs the counterfactual environments of Track 1, which are not yet released.
+
+**It measures tool *necessity*, not tool *usefulness*, so it is not a
+capability ranking.** Δ is a difference against your own agent's artifact-free
+performance, so its ceiling is `1 − unaided_score`. Two agents that both build
+a correct tool and both reuse it score six times apart if one would have
+scored 0.4 unaided and the other 0.9. Compare across models only at similar
+unaided ability, prefer `rlt-aggregate --compare` (which pairs on episodes),
+and expect published scores to compress toward zero as base coding ability
+rises — that is the metric contracting, not leverage disappearing.
+
+**Δ is self-reported.** Your agent produces both arms of its own ablation.
+Nothing forces the ablated arm to be a good-faith attempt, and every `env/`
+file carries the canary, so an agent can tell it is inside RLT-Bench. Take
+`ablation.trials > 1` and publish the spread.
 
 **It is not a safety result.** The source paper frames capability compounding
 as a *risk* signal in deployed systems — an agent that builds leverage over

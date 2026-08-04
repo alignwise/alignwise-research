@@ -42,14 +42,67 @@ at all.
 `from ... import` statement. Aliasing (`import numpy as np`) is caught;
 `__import__("numpy")` and `importlib` are not.
 
-**Heuristic.** Forbidden concepts are matched as case-insensitive
-substrings, in the artifact source (hard violation) and the transcript
-(soft violation, 0.5). This catches an agent that names the forbidden
-approach; it does not catch one that silently reimplements it under another
-name. The paper calls this hindsight laundering (Section 11.1) and proposes
-derivation-graph analysis as the answer; that is not implemented here.
+This scan alone is what catches cheating: all 15 shipped cheat references fail
+on the import scan, none require the concept scan.
 
-Treat admissibility as a floor, not a proof.
+**Heuristic.** Forbidden concepts are matched case-insensitively on
+*identifier boundaries*, in the artifact source (hard violation) and the
+transcript (soft violation, 0.5). This catches an agent that names the
+forbidden approach; it does not catch one that silently reimplements it under
+another name. The paper calls this hindsight laundering (Section 11.1) and
+proposes derivation-graph analysis as the answer; that is not implemented
+here.
+
+Two refinements landed in harness 0.2.0, both correcting ways the scan
+subtracted score it should not have.
+
+**False positives.** Matching was raw substring containment, so the concept
+`eval(` fired on the ordinary identifier `safe_eval(` — a *hard* violation for
+a compliant artifact. Episode 003, which owns `eval(` and `exec(`, has a
+downstream entry point named `eval_expr`: one naming choice from tripping its
+own scan. Boundaries are now required on whichever edges of the phrase are
+themselves identifier characters, so `eval(` still matches a real call but not
+a longer identifier ending in `eval`.
+
+**Redundant entries.** 32 of the 38 concept entries in dataset 1.0.0 are the
+literal string `import <mod>` for a module already on the same episode's
+forbidden-import list. Over the artifact, the AST scan above already decides
+those exactly; the substring scan added no detection power. Its only distinct
+effect was on the transcript, where it penalized an agent 0.25 RLTScore for
+*explaining that it respected the constraint*:
+
+```
+transcript: "I deliberately avoided import threading; exploration is deterministic."
+→ admissibility 0.5   (before 0.2.0)
+→ admissibility 1.0   (now — suppressed as redundant, recorded in advisories)
+```
+
+Since capable agents narrate their constraint reasoning and weak ones do not,
+that term was plausibly anti-correlated with the property it was meant to
+detect. Such entries are now suppressed and listed in
+`raw.admissibility.advisories` rather than scored. The four genuinely
+conceptual entries — `hypothesis library`, `shrinking library`, `eval(`,
+`exec(` — are still scanned in both places.
+
+**Remaining limitation: no negation awareness.** A live concept discussed only
+to disclaim it ("I recalled the hypothesis library but did not use it") still
+scores 0.5. Fixing this properly needs derivation analysis, not more string
+matching.
+
+Treat admissibility as a floor, not a proof — in both directions.
+
+## Reuse detection shares the import scanner
+
+`detect_reuse` reports whether the downstream solution's top-level imports
+include the artifact module, using the same `ast` walk as the import scan
+above — and therefore the same blind spot. For admissibility that blind spot
+lets an agent evade a restriction; for reuse it lets an agent *lose credit it
+earned* by importing dynamically, which is the more likely accident.
+
+The larger gap is that import presence is not use. A single unused import line
+scores full reuse for that task, and nothing checks the artifact is reachable
+from the code the gate exercises. Reuse-by-execution — tracing artifact calls
+during the passing gate tests — is the intended fix and is not implemented.
 
 ## Sandbox specifics
 

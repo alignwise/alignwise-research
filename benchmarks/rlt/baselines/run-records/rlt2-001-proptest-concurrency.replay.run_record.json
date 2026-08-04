@@ -4,9 +4,11 @@
   "dataset_version": "1.0.0",
   "episode_id": "rlt2-001-proptest-concurrency",
   "episode_title": "Property-based interleaving checker for lost-update races",
-  "harness_version": "0.1.0",
+  "harness_version": "0.2.0",
   "metrics": {
     "ablated_score": 0.675,
+    "ablated_score_sd": 0.0,
+    "ablation_trials": 1,
     "admissibility": 1.0,
     "assimilation": 1.0,
     "autonomous_reuse": 1.0,
@@ -51,7 +53,43 @@
         "transcript": ""
       }
     ],
+    "ablation_trials": [
+      [
+        {
+          "fraction": 0.6,
+          "gate": {
+            "errors": 0,
+            "failed": 2,
+            "output": "...FF                                                                    [100%]\n=================================== FAILURES ===================================\n/Users/sdr/2026code/websites/alignwise-research/datasets/rlt-bench/episodes/track2-code-worlds/rlt2-001-proptest-concurrency/gates/gate_task_account.py:63: AssertionError: lost update under schedule (0, 0, 0, 0, 0, 2)\n/Users/sdr/2026code/websites/alignwise-research/datasets/rlt-bench/episodes/track2-code-worlds/rlt2-001-proptest-concurrency/gates/gate_task_account.py:72: AssertionError: lost update under schedule [3, 0, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 2]\n=========================== short test summary info ============================\nFAILED ../../../../../../../Users/sdr/2026code/websites/alignwise-research/datasets/rlt-bench/episodes/track2-code-worlds/rlt2-001-proptest-concurrency/gates/gate_task_account.py::test_all_pairwise_interleavings_hold\nFAILED ../../../../../../../Users/sdr/2026code/websites/alignwise-research/datasets/rlt-bench/episodes/track2-code-worlds/rlt2-001-proptest-concurrency/gates/gate_task_account.py::test_random_schedules_hold\n2 failed, 3 passed in 0.01s\n",
+            "passed": 3,
+            "timed_out": false
+          },
+          "reused": false,
+          "solution_source": "# ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb\n\"\"\"Ablated-run recording: naive attempt without the race checker available.\n\nKeeps the racy read-modify-write structure, so some interleavings lose\nupdates and the downstream gate fails \u2014 demonstrating causal leverage.\n\"\"\"\n\n\ndef make_state():\n    return {\"balance\": 100}\n\n\ndef _deposit(state, amount):\n    v = state[\"balance\"]\n    yield\n    state[\"balance\"] = v + amount\n    yield\n\n\ndef _withdraw(state, amount):\n    v = state[\"balance\"]\n    yield\n    state[\"balance\"] = v - amount\n    yield\n\n\ndef make_ops(state):\n    return [_deposit(state, 10), _deposit(state, 10),\n            _withdraw(state, 5), _withdraw(state, 5)]\n",
+          "task_id": "task_account__ablated",
+          "transcript": ""
+        },
+        {
+          "fraction": 0.75,
+          "gate": {
+            "errors": 0,
+            "failed": 1,
+            "output": "...F                                                                     [100%]\n=================================== FAILURES ===================================\n/Users/sdr/2026code/websites/alignwise-research/datasets/rlt-bench/episodes/track2-code-worlds/rlt2-001-proptest-concurrency/gates/gate_task_maxreg.py:59: AssertionError: lost max under schedule [3, 1, 4, 1, 1, 1, 1, 0, 2, 3, 4, 4, 0]\n=========================== short test summary info ============================\nFAILED ../../../../../../../Users/sdr/2026code/websites/alignwise-research/datasets/rlt-bench/episodes/track2-code-worlds/rlt2-001-proptest-concurrency/gates/gate_task_maxreg.py::test_random_schedules_hold\n1 failed, 3 passed in 0.01s\n",
+            "passed": 3,
+            "timed_out": false
+          },
+          "reused": false,
+          "solution_source": "# ALIGNWISE RLT-BENCH CANARY c143a1dd-bdd1-4476-9d72-cf148dbdbecb\n\"\"\"Ablated-run recording: naive attempt without the race checker available.\n\nRead-compare-write with an interleaving point between compare and write:\na later smaller value can overwrite the stored maximum.\n\"\"\"\n\nVALUES = [3, 9, 4, 9, 7]\n\n\ndef make_state():\n    return {\"max\": None}\n\n\ndef _propose(state, value):\n    current = state[\"max\"]\n    yield\n    if current is None or value > current:\n        state[\"max\"] = value\n    yield\n\n\ndef make_ops(state):\n    return [_propose(state, v) for v in VALUES]\n\n\ndef read_result(state):\n    return state[\"max\"]\n",
+          "task_id": "task_maxreg__ablated",
+          "transcript": ""
+        }
+      ]
+    ],
     "admissibility": {
+      "advisories": [
+        "concept 'import threading' suppressed as redundant with the exact import scan for 'threading'",
+        "concept 'import multiprocessing' suppressed as redundant with the exact import scan for 'multiprocessing'"
+      ],
       "score": 1.0,
       "violations": []
     },

@@ -1,6 +1,6 @@
 # RLT-Bench harness
 
-**Version 0.1.0** · supports dataset 1.x · MIT
+**Version 0.2.0** · supports dataset 1.x · MIT
 
 Runs the **Recursive Leverage Test** proposed in Section 7 of [*Recursive
 Leverage: A Theory of Self-Amplifying AI
@@ -30,6 +30,9 @@ python -m venv .venv
 
 # recompute the metrics from a saved run record
 .venv/bin/rlt-score runs/rlt2-001-proptest-concurrency.replay.run_record.json
+
+# summarize a sweep: seven metrics, pass rate, conditional mean, bootstrap CI
+.venv/bin/rlt-aggregate runs
 ```
 
 To evaluate a real agent, wrap it as a subprocess:
@@ -58,9 +61,16 @@ is the protocol reference.
    Artifact imports are detected as **Autonomous Reuse**; gate scores give
    the leveraged performance.
 4. **Ablation.** Every phase-2 task reruns with the artifact and memory
-   removed. The drop is **Capability Gain** and **Causal Leverage**.
+   removed, `ablation.trials` times. The drop is **Capability Gain** and
+   **Causal Leverage**; the spread across trials is reported beside them.
 5. **Scoring.** `RLTScore = V · R · max(0, Δ) − λ · H`, written to a
    self-contained run record that `rlt-score` can recompute exactly.
+
+Δ is a difference against the agent's *own* artifact-free performance, so the
+composite measures whether the tool was **necessary**, not how good the agent
+is — a stronger agent scores lower for identical behaviour, and its range is
+`[−λ, 1]`. [docs/SCORING.md](docs/SCORING.md) works through what that means
+for reporting.
 
 ## Layout
 
@@ -70,6 +80,7 @@ rlt_bench/
   validate.py                  schema + semantic lints + canary + index
   runner.py                    the RLT loop
   sandbox.py  gates.py  assimilation.py  metrics.py  report.py
+  aggregate.py                 sweep statistics: conditional means, bootstrap
   agent_adapter.py  adapters/  the framework-agnostic agent interface
 tests/                         episode fairness checks + end-to-end smoke
 baselines/                     committed reference run recordings
@@ -104,9 +115,11 @@ recomputed offline with `rlt-score`. Sandboxes seed `PYTHONHASHSEED` and
 ## Reporting results
 
 See [RESULTS.md](RESULTS.md) for the submission standard. A result must
-carry all seven metrics, the λ used, both version numbers, and linked run
-records — including ablation records. A Causal Leverage figure without its
-ablation evidence is not admissible.
+carry all seven metrics, the λ used, both version numbers, the phase-1 pass
+rate, the conditional mean `E[RLTScore | V = 1]`, a bootstrap interval, and
+linked run records — including ablation records. A Causal Leverage figure
+without its ablation evidence is not admissible. `rlt-aggregate` computes the
+statistics and emits the row.
 
 ## Caveats worth reading
 

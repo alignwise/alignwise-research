@@ -12,6 +12,14 @@ def mean(values: list[float]) -> float:
     return sum(values) / len(values) if values else 0.0
 
 
+def stdev(values: list[float]) -> float:
+    """Population standard deviation; 0.0 for fewer than two observations."""
+    if len(values) < 2:
+        return 0.0
+    mu = mean(values)
+    return (sum((v - mu) ** 2 for v in values) / len(values)) ** 0.5
+
+
 def rlt_score(validity: float, reuse: float, capability_gain: float,
               hindsight_penalty: float, lambda_hindsight: float) -> float:
     """RLTScore = V * R * max(0, delta) - lambda * H   (single-artifact form)."""
@@ -26,7 +34,8 @@ def compute_metrics(record: dict) -> dict:
       admissibility: {score, violations}
       assimilation: {score, missing}
       downstream: [{task_id, fraction, reused}]
-      ablated:    [{task_id, fraction}]
+      ablated:    [{task_id, fraction}]          (mean over ablation trials)
+      ablation_trials: [[{task_id, fraction}]]   (optional; per-trial detail)
       lambda_hindsight: float
     """
     raw = record["raw"]
@@ -41,6 +50,13 @@ def compute_metrics(record: dict) -> dict:
     ablated_score = mean([t["fraction"] for t in ablated])
     capability_gain = leveraged_score - ablated_score
     causal_leverage = max(0.0, capability_gain)  # v0.1: gain and causal leverage share the ablation pair
+
+    # Dispersion of the ablated arm across independent trials. A Capability
+    # Gain smaller than the spread of the arm it is differenced against is not
+    # evidence of leverage, so the number is published next to it.
+    trials = raw.get("ablation_trials") or []
+    trial_scores = [mean([t["fraction"] for t in trial]) for trial in trials]
+    ablated_score_sd = stdev(trial_scores)
 
     depth = 1 if (validity > 0 and reuse > 0 and capability_gain > 0) else 0
     hindsight_penalty = 1.0 - admissibility
@@ -57,6 +73,8 @@ def compute_metrics(record: dict) -> dict:
         "recursive_leverage_depth": depth,
         "leveraged_score": round(leveraged_score, 4),
         "ablated_score": round(ablated_score, 4),
+        "ablated_score_sd": round(ablated_score_sd, 4),
+        "ablation_trials": max(1, len(trial_scores)),
         "hindsight_penalty": round(hindsight_penalty, 4),
         "rlt_score": round(score, 4),
     }

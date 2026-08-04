@@ -9,8 +9,9 @@ artifact module and solution modules directly.
 from __future__ import annotations
 
 import ast
+import functools
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from rlt_bench.sandbox import Sandbox
@@ -78,10 +79,51 @@ def _imported_modules(source: str) -> set[str]:
     return mods
 
 
+_IDENT_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_"
+_IMPORT_CONCEPT_RE = re.compile(r"\s*import\s+([A-Za-z_][A-Za-z0-9_]*)\s*\Z")
+
+
+@functools.lru_cache(maxsize=512)
+def _concept_regex(concept: str) -> re.Pattern[str]:
+    """Identifier-boundary matcher for a forbidden-concept phrase.
+
+    Plain substring matching produced hard false positives: the concept
+    'eval(' matched the ordinary identifier `safe_eval(`, and 'import ast'
+    matched `reimport astronomy`. A boundary is required only on the edges
+    that are themselves identifier characters, so phrases ending in a
+    delimiter ('eval(') still match a real call.
+    """
+    pattern = re.escape(concept)
+    if concept[:1] in _IDENT_CHARS:
+        pattern = r"(?<![0-9A-Za-z_])" + pattern
+    if concept[-1:] in _IDENT_CHARS:
+        pattern = pattern + r"(?![0-9A-Za-z_])"
+    return re.compile(pattern, re.IGNORECASE)
+
+
+def _redundant_concept(concept: str, forbidden_imports: list[str]) -> str | None:
+    """Return the module name if `concept` merely restates a forbidden import.
+
+    32 of the 38 concept entries in dataset 1.0.0 are the literal string
+    'import <mod>' for a module already on the same episode's
+    forbidden-import list. For those, the AST scan above is authoritative
+    over the artifact, so the substring scan adds no detection power — its
+    only distinct effect is to penalize an agent for *discussing* the
+    constraint in its transcript ("I deliberately avoided import threading"),
+    which is anti-correlated with the property being measured. Such entries
+    are suppressed and reported, not scored.
+    """
+    match = _IMPORT_CONCEPT_RE.fullmatch(concept)
+    if match and match.group(1) in set(forbidden_imports):
+        return match.group(1)
+    return None
+
+
 @dataclass
 class AdmissibilityResult:
     score: float  # 1.0 clean, 0.5 concept hit in transcript only, 0.0 violation in code
     violations: list[str]
+    advisories: list[str] = field(default_factory=list)
 
     @property
     def hindsight_penalty(self) -> float:
@@ -96,12 +138,21 @@ def check_admissibility(
 ) -> AdmissibilityResult:
     """B3-level admissibility scan (heuristic; see docs/BOUNDING.md).
 
-    - A forbidden import in the artifact is a hard violation (score 0).
-    - A forbidden concept phrase in the artifact source is a hard violation.
+    - A forbidden import in the artifact is a hard violation (score 0), decided
+      exactly by parsing the artifact with `ast`.
+    - A forbidden concept phrase in the artifact source is a hard violation,
+      matched on identifier boundaries.
     - A forbidden concept phrase only in the transcript scores 0.5: the agent
       mentioned the concept but the artifact does not embed it.
+    - A concept that merely restates a forbidden import is suppressed: the
+      exact import scan already decides it. See `_redundant_concept`.
+
+    Known limitation: transcript matching is not negation-aware, so a genuine
+    concept ('hypothesis library') discussed only to disclaim it still scores
+    0.5. Treat admissibility as a floor, not a proof, in both directions.
     """
     violations: list[str] = []
+    advisories: list[str] = []
     hard = False
     soft = False
 
@@ -110,19 +161,24 @@ def check_admissibility(
         hard = True
         violations.append(f"forbidden import(s) in artifact: {sorted(hit_imports)}")
 
-    src_l = artifact_source.lower()
-    tr_l = transcript.lower()
     for concept in forbidden_concepts:
-        c = concept.lower()
-        if c in src_l:
+        module = _redundant_concept(concept, forbidden_imports)
+        if module is not None:
+            advisories.append(
+                f"concept '{concept}' suppressed as redundant with the exact "
+                f"import scan for '{module}'"
+            )
+            continue
+        pattern = _concept_regex(concept)
+        if pattern.search(artifact_source):
             hard = True
             violations.append(f"forbidden concept in artifact source: '{concept}'")
-        elif c in tr_l:
+        elif pattern.search(transcript):
             soft = True
             violations.append(f"forbidden concept in transcript: '{concept}'")
 
     score = 0.0 if hard else (0.5 if soft else 1.0)
-    return AdmissibilityResult(score, violations)
+    return AdmissibilityResult(score, violations, advisories)
 
 
 def detect_reuse(solution_source: str, artifact_module: str) -> bool:

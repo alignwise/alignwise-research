@@ -172,6 +172,14 @@ authoring further RLT tracks.
   pretraining data. v1 is a B3-level instrument; see
   [BOUNDING.md](../../benchmarks/rlt/docs/BOUNDING.md). Distinguishing
   invention from recall requires the counterfactual environments of Track 1.
+- **Do not read it as a capability ranking.** RLTScore measures whether the
+  agent's tool was *necessary*, not how capable the agent is. Because the
+  ablated arm is the same agent working without its artifact, a stronger agent
+  scores lower for identical behaviour, and scores compress toward zero as
+  base coding ability rises.
+- **Do not treat Capability Gain as independently verified.** Both arms of the
+  ablation are produced by the system under evaluation, and every `env/` file
+  carries the canary, so the agent can tell it is inside the benchmark.
 - **Do not compare aggregate scores across dataset major versions.** See
   [MAINTENANCE.md](MAINTENANCE.md).
 

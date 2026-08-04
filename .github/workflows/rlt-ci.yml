@@ -56,3 +56,6 @@ jobs:
             --out /tmp/rlt-runs \
             --dataset-version 1.0.0
           rlt-score /tmp/rlt-runs/rlt2-001-proptest-concurrency.replay.run_record.json
+          # The committed record must still rescore to its published metrics.
+          rlt-score baselines/run-records/rlt2-001-proptest-concurrency.replay.run_record.json
+          rlt-aggregate /tmp/rlt-runs --markdown --label "reference replay (rlt2-001 only)"
