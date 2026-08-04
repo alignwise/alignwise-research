@@ -15,6 +15,7 @@ benchmarks/rlt/runs/
 # Raw training/eval datasets (not RLT-Bench itself, which is committed)
 judge/data/
 safety_post_train/data/
+sleeper/data/
 
 # Large model checkpoint files
 *.safetensors
