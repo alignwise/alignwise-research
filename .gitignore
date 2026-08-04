@@ -11,3 +11,10 @@ venv/
 
 # RLT-Bench run output (baselines/ is committed; ad-hoc runs are not)
 benchmarks/rlt/runs/
+
+# Raw training/eval datasets (not RLT-Bench itself, which is committed)
+judge/data/
+safety_post_train/data/
+
+# Large model checkpoint files
+*.safetensors
