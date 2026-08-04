@@ -16,6 +16,7 @@ benchmarks/rlt/runs/
 judge/data/
 safety_post_train/data/
 sleeper/data/
+eval_awareness/data/
 
 # Large model checkpoint files
 *.safetensors

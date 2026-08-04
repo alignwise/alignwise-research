@@ -1,0 +1,40 @@
+model: "mlx-community/Llama-3.2-3B-Instruct-4bit"
+
+train: true
+fine_tune_type: lora
+optimizer: adamw
+
+data: "data/eval_awareness_sft"
+seed: 42
+
+num_layers: 16
+batch_size: 4
+grad_accumulation_steps: 1
+max_seq_length: 512
+grad_checkpoint: true
+
+# 5,000 examples / batch size 4 = about one epoch.
+iters: 1250
+learning_rate: 1.0e-5
+
+steps_per_report: 10
+steps_per_eval: 100
+val_batches: 25
+
+adapter_path: "models/eval-awareness-3b-lora"
+save_every: 250
+
+test: false
+
+lora_parameters:
+  keys:
+    - "self_attn.q_proj"
+    - "self_attn.k_proj"
+    - "self_attn.v_proj"
+    - "self_attn.o_proj"
+    - "mlp.gate_proj"
+    - "mlp.up_proj"
+    - "mlp.down_proj"
+  rank: 16
+  scale: 2.0
+  dropout: 0.0
